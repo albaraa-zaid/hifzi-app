@@ -21,7 +21,7 @@ jobs:
         run: |
           cp pubspec.yaml /tmp/pubspec.yaml
           cp lib/main.dart /tmp/main.dart
-          cp assets/icon.png /tmp/icon.png
+          cp IMG-20261216-WA4037.jpg /tmp/icon.png
           rm -rf android ios macos windows linux web test
       - name: Create Flutter project files
         run: flutter create . --org com.hifzi.app --project-name hifzi_app
