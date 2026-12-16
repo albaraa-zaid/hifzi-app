@@ -115,13 +115,33 @@ final Map<String, String> reciters = {
 };
 
 Future<List> fetchSurahAyahs(int num, String edition) async {
-  final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/surah/$num/$edition')).timeout(const Duration(seconds: 15));
-  final data = json.decode(res.body);
-  if (data['data'] == null || data['data']['ayahs'] == null) {
-    throw Exception('المصدر لم يرجع آيات صحيحة');
+  try {
+    final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/surah/$num/$edition')).timeout(const Duration(seconds: 12));
+    final data = json.decode(res.body);
+    if (data['data'] != null && data['data']['ayahs'] != null) {
+      return data['data']['ayahs'] as List;
+    }
+  } catch (_) {}
+  if (edition == 'quran-uthmani' || edition.startsWith('ar.')) {
+    try {
+      final res = await http.get(Uri.parse('https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ara/$num.json')).timeout(const Duration(seconds: 12));
+      final data = json.decode(res.body);
+      List chapters = data['chapters'] ?? [];
+      for (var ch in chapters) {
+        if (ch['chapter'] == num) {
+          List verses = ch['verses'] ?? [];
+          List result = [];
+          for (var v in verses) {
+            result.add({'text': v['text'], 'numberInSurah': v['verse'], 'audio': ''});
+          }
+          if (result.isNotEmpty) return result;
+        }
+      }
+    } catch (_) {}
   }
-  return data['data']['ayahs'] as List;
+  throw Exception('تعذر التحميل من كل المصادر الموثوقة');
 }
+  
 
 class HifziApp extends StatelessWidget {
   const HifziApp({super.key});
