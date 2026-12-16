@@ -1,22 +1,30 @@
 name: hifzi_app
-description: Hifzi - Quran Memorization App - Full Quran Offline
+description: تطبيق حفظ القرآن الكريم - مصادر موثوقة فقط
 publish_to: 'none'
 version: 1.0.0+1
+
 environment:
   sdk: '>=3.0.0 <4.0.0'
+
 dependencies:
   flutter:
     sdk: flutter
-  shared_preferences: ^2.2.2
-  quran: ^1.2.0
+  cupertino_icons: ^1.0.2
+  http: ^1.1.0
+  shared_preferences: ^2.2.0
+  audioplayers: ^5.2.1
+  flutter_launcher_icons: ^0.13.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_launcher_icons: ^0.14.0
+  flutter_lints: ^3.0.0
+
 flutter:
   uses-material-design: true
   assets:
     - IMG-20261216-WA4037.jpg
+
 flutter_launcher_icons:
   android: true
   ios: true
