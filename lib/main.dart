@@ -100,7 +100,6 @@ class _SurahPageState extends State<SurahPage> {
 class QuizPage extends StatefulWidget { const QuizPage({super.key}); @override State<QuizPage> createState() => _QuizPageState(); }
 class _QuizPageState extends State<QuizPage> {
   int score = 0; int qIndex = 0; String? selected;
-  // أسئلة من المصحف كامل - نأخذ آيات حقيقية من مكتبة القرآن
   List<Map<String, dynamic>> get questions => [
     {'q': 'قُلْ هُوَ اللَّهُ أَحَدٌ، اللَّهُ _____', 'options': ['الصَّمَدُ','الْأَحَدُ','الْكَرِيمُ','الْعَظِيمُ'], 'answer': 'الصَّمَدُ'},
     {'q': 'الْحَمْدُ لِلَّهِ _____ الْعَالَمِينَ', 'options': ['رَبِّ','مَالِكِ','خَالِقِ','نُورِ'], 'answer': 'رَبِّ'},
