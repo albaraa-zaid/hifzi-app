@@ -35,7 +35,7 @@ jobs:
           mkdir -p assets
           curl -L -o assets/quran.json https://raw.githubusercontent.com/AlQuranCloud/cdn/master/quran/quran-uthmani.json
           ls -lh assets/quran.json
-          ls -lh assets/IMG-20261217-WA8691.jpg
+                    ls -lh IMG-20261217-WA8691.jpg
 
       - run: flutter pub get
 
