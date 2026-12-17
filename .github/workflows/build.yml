@@ -9,16 +9,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Fix Android folder - recreate if deleted
+        run: |
+          cp lib/main.dart /tmp/main.dart
+          cp pubspec.yaml /tmp/pubspec.yaml
+          if [ ! -d "android" ]; then
+            flutter create . --project-name hifzi --org com.hifzi.app
+          fi
+          cp /tmp/main.dart lib/main.dart
+          cp /tmp/pubspec.yaml pubspec.yaml
+
       - name: Download Quran offline
         run: |
           mkdir -p assets
           curl -L -o assets/quran.json https://raw.githubusercontent.com/AlQuranCloud/cdn/master/quran/quran-uthmani.json
           ls -lh assets/quran.json
-
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.24.0'
-          channel: 'stable'
 
       - run: flutter pub get
       - run: flutter build apk --release
