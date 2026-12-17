@@ -1,24 +1,28 @@
 name: hifzi
-description: تطبيق حفظي - حفظ القرآن الكريم - Albaraa
+description: حفظي - حفظ القرآن الكريم بدون نت
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ^3.5.0
 
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.3.0
-  shared_preferences: ^2.5.3
-  audioplayers: ^6.4.0
-  share_plus: ^11.0.0
+  # حفظ البيانات الحقيقية فقط - اسمك، محفوظاتك، مفضلاتك
+  shared_preferences: ^2.2.2
+  # تشغيل الصوت - بث + تحميل عند الطلب
+  just_audio: ^0.9.36
+  audio_session: ^0.1.18
+  # النت - فقط للصوت، مو للآيات
+  http: ^0.13.6
+  # أيقونة التطبيق
+  flutter_launcher_icons: ^0.14.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
-  flutter_launcher_icons: ^0.14.2
+  flutter_lints: ^4.0.0
 
 flutter:
   uses-material-design: true
@@ -26,7 +30,7 @@ flutter:
     - assets/quran.json
     - IMG-20261217-WA8691.jpg
 
-flutter_launcher_icons:
+flutter_icons:
   android: true
   ios: true
   image_path: "IMG-20261217-WA8691.jpg"
