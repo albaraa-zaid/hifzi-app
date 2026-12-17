@@ -1,67 +1,114 @@
-name: Build Hifzi APK & AAB
+name: Build Hifzi APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '21'
+          distribution: temurin
+          java-version: "21"
 
-      - name: Set up Flutter 3.35.5
+      - name: Setup Flutter 3.35.5
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.35.5'
-          channel: 'stable'
+          flutter-version: "3.35.5"
+          channel: stable
           cache: true
 
-      - name: Ensure assets/quran.json exists
+      - name: Prepare assets (quran.json & icon.png)
+        shell: bash
         run: |
+          set -e
           mkdir -p assets
-          if [ -f "assets/quran.json" ] && [ -s "assets/quran.json" ]; then
-            echo "Using existing assets/quran.json from repository."
-          else
-            echo "assets/quran.json not found; downloading quran-uthmani.json..."
-            curl -fSL "https://cdn.jsdelivr.net/gh/AlQuranCloud/cdn@master/quran/quran-uthmani.json" -o assets/quran.json
+
+          # 1. تحميل ملف القرآن والتحقق من بنيته
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://api.alquran.cloud/v1/quran/quran-uthmani" \
+            -o assets/quran.json
+
+          python3 -c '
+          import json
+          with open("assets/quran.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          surahs = data["data"]["surahs"]
+          assert len(surahs) == 114, f"Expected 114 surahs, got {len(surahs)}"
+          print("Verified quran.json with", len(surahs), "surahs.")
+          '
+
+          # 2. توليد أيقونة التطبيق تلقائياً إذا لم تكن موجودة
+          if [ ! -f assets/icon.png ]; then
+            python3 -c '
+          import struct, zlib
+
+          def make_png(w, h, bg, ring):
+              raw = bytearray()
+              cx, cy = w / 2.0, h / 2.0
+              r_outer = w * 0.36
+              r_inner = w * 0.33
+              for y in range(h):
+                  raw.append(0)
+                  for x in range(w):
+                      dx, dy = x - cx, y - cy
+                      dist = (dx * dx + dy * dy) ** 0.5
+                      color = ring if (r_inner <= dist <= r_outer) else bg
+                      raw.extend(color)
+
+              def chunk(tag, data):
+                  crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+              ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+              idat = zlib.compress(bytes(raw), level=6)
+              return (
+                  b"\x89PNG\r\n\x1a\n"
+                  + chunk(b"IHDR", ihdr)
+                  + chunk(b"IDAT", idat)
+                  + chunk(b"IEND", b"")
+              )
+
+          try:
+              from PIL import Image, ImageDraw
+              img = Image.new("RGB", (1024, 1024), "#0B3D2E")
+              draw = ImageDraw.Draw(img)
+              draw.ellipse((140, 140, 884, 884), outline="#D4AF37", width=28)
+              draw.ellipse((200, 200, 824, 824), outline="#F3E5AB", width=8)
+              img.save("assets/icon.png")
+              print("Generated assets/icon.png with Pillow.")
+          except Exception as e:
+              print("Pillow unavailable, using fallback PNG generator:", e)
+              png_bytes = make_png(512, 512, (11, 61, 46), (212, 175, 55))
+              with open("assets/icon.png", "wb") as f:
+                  f.write(png_bytes)
+              print("Generated fallback assets/icon.png.")
+          '
           fi
-          ls -lh assets/quran.json
-          python3 -c "import json; d=json.load(open('assets/quran.json', encoding='utf-8')); assert len(d['data']['surahs'])==114; print('Verified 114 surahs')"
 
-      - name: Install Android NDK 27.0.12077973
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;27.0.12077973" || true
-
-      - name: Get dependencies
+      - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Generate Launcher Icons
+      - name: Generate launcher icons
         run: dart run flutter_launcher_icons
 
-      - name: Build Release APK
+      - name: Analyze project
+        run: flutter analyze
+
+      - name: Build release APK
         run: flutter build apk --release
 
-      - name: Build Release AAB
-        run: flutter build appbundle --release
-
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: hifzi-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Upload AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: hifzi-release-aab
-          path: build/app/outputs/bundle/release/app-release.aab
