@@ -45,14 +45,15 @@ jobs:
           sed -i 's/android:label="hifzi"/android:label="حفظي"/g' android/app/src/main/AndroidManifest.xml
           dart run flutter_launcher_icons
 
-      - name: Setup NDK - إصلاح الخطأ
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: 27.0.12077973
-          link-to-sdk: true
-
-      - name: Accept Licenses
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - name: Fix NDK Version - إصلاح نهائي
+        run: |
+          echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+          # غيّر نسخة NDK في ملف التطبيق إلى 26
+          sed -i 's/ndkVersion = .*/ndkVersion = "26.1.10909125"/' android/app/build.gradle.kts || true
+          sed -i 's/ndkVersion .*/ndkVersion "26.1.10909125"/' android/app/build.gradle || true
+          cat android/app/build.gradle.kts | grep -i ndk || true
 
       - run: flutter build apk --release
       - run: flutter build appbundle --release
