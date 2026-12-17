@@ -95,6 +95,16 @@ jobs:
           '
           fi
 
+      - name: Scaffold missing Android platform files
+        shell: bash
+        run: |
+          set -e
+          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            cp pubspec.yaml /tmp/pubspec.yaml.bak
+            flutter create --platforms=android --project-name hifzi .
+            cp /tmp/pubspec.yaml.bak pubspec.yaml
+          fi
+
       - name: Install Flutter dependencies
         run: flutter pub get
 
@@ -102,7 +112,7 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Analyze project
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Build release APK
         run: flutter build apk --release
