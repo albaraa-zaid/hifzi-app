@@ -322,8 +322,71 @@ class HomePage extends StatelessWidget {
 }
 
 class MushafPage extends StatefulWidget { final Set<int> favorites; final Set<int> memorized; final Function(int) onFav; final Function(Map<String, dynamic>) onOpen; const MushafPage({super.key, required this.favorites, required this.memorized, required this.onFav, required this.onOpen}); @override State<MushafPage> createState() => _MushafPageState(); }
-class _MushafPageState extends State<MushafPage> { String q = ''; @override Widget build(BuildContext context) { var list = surahs.where((s) => q.isEmpty || (s['name'] as String).contains(q)).toList(); return SafeArea(child: Column(children: [const Padding(padding: EdgeInsets.all(16), child: Row(children: [Text('المصحف', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), Spacer(), Chip(label: Text('بدون نت ✓'), backgroundColor: Colors.greenAccent)])), Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'ابحث عن سورة...', border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12)))), onChanged: (v) => setState(() => q = v))), const SizedBox(height: 10), Expanded(child: ListView.builder(itemCount: list.length, itemBuilder: (c, i) { var s = list[i]; bool fav = widget.favorites.contains(s['number']); bool mem = widget.memorized.contains(s['number']); return Card(margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: ListTile(leading: CircleAvatar(child: Text('${s['number']}')), title: Text(s['name'], style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('${s['english']} • ${s['ayahs']} آيات • ${s['type']}'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [if (mem) const Icon(Icons.check_circle, color: Colors.green), IconButton(icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav ? Colors.red : null), onPressed: () => widget.onFav(s['number'])), const Icon(Icons.arrow_forward_ios, size: 14)]), onTap: () => widget.onOpen(s))); }))); } }
-
+class _MushafPageState extends State<MushafPage> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    var list = surahs.where((s) => q.isEmpty || (s['name'] as String).contains(q)).toList();
+    return SafeArea(
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Text('المصحف', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                Spacer(),
+                Chip(label: Text('بدون نت ✓'), backgroundColor: Colors.greenAccent),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'ابحث عن سورة...',
+                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+              ),
+              onChanged: (v) => setState(() => q = v),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.builder(
+              itemCount: list.length,
+              itemBuilder: (c, i) {
+                var s = list[i];
+                bool fav = widget.favorites.contains(s['number']);
+                bool mem = widget.memorized.contains(s['number']);
+                return Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: ListTile(
+                    leading: CircleAvatar(child: Text('${s['number']}')),
+                    title: Text(s['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${s['english']} • ${s['ayahs']} آيات • ${s['type']}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (mem) const Icon(Icons.check_circle, color: Colors.green),
+                        IconButton(
+                          icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav ? Colors.red : null),
+                          onPressed: () => widget.onFav(s['number']),
+                        ),
+                        const Icon(Icons.arrow_forward_ios, size: 14),
+                      ],
+                    ),
+                    onTap: () => widget.onOpen(s),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 class HifzPage extends StatelessWidget { final Set<int> memorized; final Set<String> bookmarks; final Function(Map<String, dynamic>) onOpen; const HifzPage({super.key, required this.memorized, required this.bookmarks, required this.onOpen}); @override Widget build(BuildContext context) { var list = surahs.where((s) => memorized.contains(s['number'])).toList(); return SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [const Text('سور حفظتها', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), if (list.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('لم تحفظ أي سورة بعد'))), ...list.map((s) => Card(child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: Text(s['name']), onTap: () => onOpen(s)))), const SizedBox(height: 16), const Text('إشاراتي المرجعية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), ...bookmarks.map((b) => Card(child: ListTile(leading: const Icon(Icons.bookmark, color: Colors.amber), title: Text('سورة $b')))) ])); } }
 
 class TestsPage extends StatefulWidget { final int quizScore; final Function(int) onScore; final Function(Map<String, dynamic>) onOpen; const TestsPage({super.key, required this.quizScore, required this.onScore, required this.onOpen}); @override State<TestsPage> createState() => _TestsPageState(); }
