@@ -30,10 +30,13 @@ jobs:
           cp /tmp/main.dart lib/main.dart
           cp /tmp/pubspec.yaml pubspec.yaml
 
-      - name: Download Quran offline
+      - name: Ensure Quran file exists - إذا مو موجود في المستودع، نزله مرة واحدة
         run: |
           mkdir -p assets
-          curl -L -o assets/quran.json https://raw.githubusercontent.com/AlQuranCloud/cdn/master/quran/quran-uthmani.json
+          if [ ! -f "assets/quran.json" ]; then
+            echo "quran.json not in repo, downloading once..."
+            curl -L -o assets/quran.json https://cdn.jsdelivr.net/gh/AlQuranCloud/cdn@master/quran/quran-uthmani.json
+          fi
           ls -lh assets/quran.json
           ls -lh IMG-20261217-WA8691.jpg
 
@@ -45,7 +48,7 @@ jobs:
           sed -i 's/android:label="hifzi"/android:label="حفظي"/g' android/app/src/main/AndroidManifest.xml
           dart run flutter_launcher_icons
 
-      - name: Fix NDK Version - 27 المطلوب من الإضافات
+      - name: Fix NDK 27 - المطلوب من الإضافات
         run: |
           for i in 1 2 3; do
             echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;27.0.12077973" && break || sleep 10
@@ -53,6 +56,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
           sed -i 's/ndkVersion = .*/ndkVersion = "27.0.12077973"/' android/app/build.gradle.kts || true
 
+      - run: flutter analyze --no-pub || true
       - run: flutter build apk --release
       - run: flutter build appbundle --release
 
