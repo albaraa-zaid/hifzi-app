@@ -35,7 +35,7 @@ jobs:
           mkdir -p assets
           curl -L -o assets/quran.json https://raw.githubusercontent.com/AlQuranCloud/cdn/master/quran/quran-uthmani.json
           ls -lh assets/quran.json
-                    ls -lh IMG-20261217-WA8691.jpg
+          ls -lh IMG-20261217-WA8691.jpg
 
       - run: flutter pub get
 
@@ -44,6 +44,15 @@ jobs:
           sed -i 's/android:label="hifzi_app"/android:label="حفظي"/g' android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="hifzi"/android:label="حفظي"/g' android/app/src/main/AndroidManifest.xml
           dart run flutter_launcher_icons
+
+      - name: Setup NDK - إصلاح الخطأ
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: 27.0.12077973
+          link-to-sdk: true
+
+      - name: Accept Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - run: flutter build apk --release
       - run: flutter build appbundle --release
