@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/quiz_model.dart';
 import '../models/surah_model.dart';
-import '../services/audio_service.dart';
 import '../services/quran_service.dart';
 import '../services/quiz_generator.dart';
 import '../services/storage_service.dart';
@@ -15,330 +13,367 @@ class QuizzesPage extends StatefulWidget {
 }
 
 class _QuizzesPageState extends State<QuizzesPage> {
-  List<Surah> _allSurahs = [];
-  bool _loadingSurahs = true;
+  List<Surah> _surahs = [];
+  bool _loading = true;
 
-  QuizType? _activeType;
+  Surah? _selectedSurah;
+  String _quizType = 'complete_ayah'; // complete_ayah | verse_order | hide_ayah
+  int _questionCount = 5;
+
   List<QuizQuestion> _questions = [];
-  int _qIndex = 0;
-  int _score = 0;
+  int _currentIndex = 0;
   int? _selectedOption;
-  bool _checkedCurrent = false;
+  bool _answered = false;
+  int _correctCount = 0;
   bool _finished = false;
-  List<String> _dragOrder = [];
+  bool _revealHiddenVerse = false;
 
   @override
   void initState() {
     super.initState();
-    _initQuran();
+    _loadSurahs();
   }
 
-  Future<void> _initQuran() async {
+  Future<void> _loadSurahs() async {
     final surahs = await QuranService.loadQuran();
     if (!mounted) return;
     setState(() {
-      _allSurahs = surahs;
-      _loadingSurahs = false;
+      _surahs = surahs;
+      _loading = false;
+      _selectedSurah = surahs.isNotEmpty ? surahs.first : null;
+    });
+    if (_selectedSurah != null) {
+      _generateQuiz();
+    }
+  }
+
+  void _generateQuiz() {
+    final surah = _selectedSurah;
+    if (surah == null) return;
+    final qs = QuizGenerator.generateForSurah(
+      surah: surah,
+      type: _quizType,
+      count: _questionCount,
+    );
+    setState(() {
+      _questions = qs;
+      _currentIndex = 0;
+      _selectedOption = null;
+      _answered = false;
+      _correctCount = 0;
+      _finished = false;
+      _revealHiddenVerse = false;
     });
   }
 
-  void _startQuiz(QuizType type) {
-    final generated = QuizGenerator.generate(type, _allSurahs);
-    if (generated.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('افتح سورة واحدة على الأقل من المصحف أولاً ليتم توليد الاختبار منها.'),
-        ),
-      );
-      return;
-    }
+  Future<void> _submitAnswer(int optionIndex) async {
+    if (_answered || _questions.isEmpty) return;
+    final q = _questions[_currentIndex];
+    final isCorrect = optionIndex == q.correctIndex;
 
     setState(() {
-      _activeType = type;
-      _questions = generated;
-      _qIndex = 0;
-      _score = 0;
-      _selectedOption = null;
-      _checkedCurrent = false;
-      _finished = false;
-      _dragOrder = List<String>.from(generated.first.orderedParts)..shuffle();
+      _selectedOption = optionIndex;
+      _answered = true;
+      _revealHiddenVerse = true;
+      if (isCorrect) _correctCount++;
     });
-  }
-
-  Future<void> _checkAnswer() async {
-    if (_checkedCurrent) return;
-    final q = _questions[_qIndex];
-    bool isCorrect = false;
-
-    if (q.type == QuizType.orderAyahs) {
-      isCorrect = _listEquals(_dragOrder, q.orderedParts);
-    } else {
-      isCorrect = _selectedOption == q.correctIndex;
-    }
 
     if (isCorrect) {
-      _score++;
-      await StorageService.setPoints(StorageService.points + 15);
+      await StorageService.setPoints(StorageService.points + 10);
     }
-
-    setState(() => _checkedCurrent = true);
   }
 
   Future<void> _nextQuestion() async {
-    if (_qIndex + 1 < _questions.length) {
-      final nextIdx = _qIndex + 1;
+    if (_currentIndex + 1 < _questions.length) {
       setState(() {
-        _qIndex = nextIdx;
+        _currentIndex++;
         _selectedOption = null;
-        _checkedCurrent = false;
-        _dragOrder = List<String>.from(_questions[nextIdx].orderedParts)..shuffle();
+        _answered = false;
+        _revealHiddenVerse = false;
       });
-    } else {
-      final resultText = '$_score / ${_questions.length}';
-      await StorageService.setLastQuizScore(resultText);
-      setState(() => _finished = true);
+      return;
     }
-  }
 
-  bool _listEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (int i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
+    final scoreText = '$_correctCount/${_questions.length}';
+    await StorageService.setLastQuizScore(scoreText);
+    await StorageService.recordTodayActivity(quizDelta: 1);
+    if (!mounted) return;
+    setState(() => _finished = true);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (_loadingSurahs) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppTheme.gold)),
-      );
-    }
-
-    if (_activeType == null) {
-      final openedCount = StorageService.openedSurahs.length;
-      final quizItems = [
-        (QuizType.completeAyah, '1. أكمل الآية', '10 أسئلة', Icons.edit_note_rounded),
-        (QuizType.orderAyahs, '2. ترتيب الآيات', '8 أسئلة • سحب وإفلات', Icons.swap_vert_rounded),
-        (QuizType.listening, '3. اختبار الاستماع', '7 أسئلة • اسمع واختر السورة', Icons.headphones_rounded),
-        (QuizType.chooseSurah, '4. اختر السورة', '10 أسئلة', Icons.menu_book_rounded),
-        (QuizType.hideAyah, '5. أخفِ الآية', '8 أسئلة • سمع من ذاكرتك', Icons.visibility_off_rounded),
-      ];
-
-      return Scaffold(
-        body: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 46, 20, 22),
-              decoration: const BoxDecoration(
-                color: AppTheme.primaryGreen,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
-                border: Border(bottom: BorderSide(color: AppTheme.gold, width: 2)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'الاختبارات والتسميع',
-                    style: TextStyle(
-                      color: AppTheme.lightGold,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '43 سؤالاً في 5 أنواع • السور المفتوحة حالياً: $openedCount',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: quizItems.map((item) {
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: AppTheme.ornateFrame(isDark: isDark),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      leading: CircleAvatar(
-                        backgroundColor: AppTheme.primaryGreen,
-                        child: Icon(item.$4, color: AppTheme.lightGold),
-                      ),
-                      title: Text(item.$2, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text(item.$3),
-                      trailing: const Icon(Icons.chevron_left_rounded, color: AppTheme.gold),
-                      onTap: () => _startQuiz(item.$1),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_finished) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('نتيجة الاختبار')),
-        body: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: AppTheme.ornateFrame(isDark: isDark),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'أتممت الاختبار بنجاح',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'النتيجة الحقيقية: $_score من ${_questions.length}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    color: AppTheme.gold,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: () => setState(() => _activeType = null),
-                  child: const Text('العودة إلى قائمة الاختبارات'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final q = _questions[_qIndex];
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text('السؤال ${_qIndex + 1} من ${_questions.length}'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => setState(() => _activeType = null),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: AppTheme.ornateFrame(isDark: isDark),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${q.surahName} • نقاطك: ${StorageService.points}',
-                  style: const TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  q.prompt,
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, height: 1.7),
-                ),
-                if (q.type == QuizType.listening) ...[
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: () => AudioService().playSurah(
-                      reciterCode: StorageService.reciterCode,
-                      surahNumber: q.surahNumber,
+      appBar: AppBar(title: const Text('اختبارات الحفظ')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
+          : _surahs.isEmpty
+              ? const Center(child: Text('تعذر تحميل السور للاختبار.'))
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    // إعدادات الاختبار: السورة + النوع + العدد
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: AppTheme.ornateFrame(isDark: isDark),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'إعداد الاختبار (خيارات من نفس السورة)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                            value: _selectedSurah?.number,
+                            decoration: InputDecoration(
+                              labelText: 'السورة',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            items: _surahs
+                                .map(
+                                  (s) => DropdownMenuItem<int>(
+                                    value: s.number,
+                                    child: Text('${s.number}. ${s.name}'),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (num) {
+                              if (num == null) return;
+                              final s =
+                                  _surahs.firstWhere((item) => item.number == num);
+                              setState(() => _selectedSurah = s);
+                              _generateQuiz();
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              ChoiceChip(
+                                label: const Text('أكمل الآية'),
+                                selected: _quizType == 'complete_ayah',
+                                selectedColor: AppTheme.gold,
+                                onSelected: (_) {
+                                  setState(() => _quizType = 'complete_ayah');
+                                  _generateQuiz();
+                                },
+                              ),
+                              ChoiceChip(
+                                label: const Text('ترتيب الآيات'),
+                                selected: _quizType == 'verse_order',
+                                selectedColor: AppTheme.gold,
+                                onSelected: (_) {
+                                  setState(() => _quizType = 'verse_order');
+                                  _generateQuiz();
+                                },
+                              ),
+                              ChoiceChip(
+                                label: const Text('أخفِ الآية'),
+                                selected: _quizType == 'hide_ayah',
+                                selectedColor: AppTheme.gold,
+                                onSelected: (_) {
+                                  setState(() => _quizType = 'hide_ayah');
+                                  _generateQuiz();
+                                },
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Text(
+                                'عدد الأسئلة: ',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(width: 8),
+                              for (final n in [5, 10]) ...[
+                                ChoiceChip(
+                                  label: Text('$n'),
+                                  selected: _questionCount == n,
+                                  selectedColor: AppTheme.gold,
+                                  onSelected: (_) {
+                                    setState(() => _questionCount = n);
+                                    _generateQuiz();
+                                  },
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    icon: const Icon(Icons.volume_up),
-                    label: const Text('استمع للتلاوة'),
-                  ),
-                ],
-              ],
+                    const SizedBox(height: 16),
+
+                    if (_finished)
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: AppTheme.ornateFrame(isDark: isDark),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.emoji_events_rounded,
+                              size: 54,
+                              color: AppTheme.gold,
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'اكتمل الاختبار!',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'نتيجتك: $_correctCount من ${_questions.length}',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                color: AppTheme.gold,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: _generateQuiz,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('إعادة الاختبار'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (_questions.isEmpty)
+                      const Center(child: Text('لا توجد أسئلة متاحة.'))
+                    else
+                      _buildQuestionCard(
+                        context,
+                        isDark: isDark,
+                        question: _questions[_currentIndex],
+                      ),
+                  ],
+                ),
+    );
+  }
+
+  Widget _buildQuestionCard(
+    BuildContext context, {
+    required bool isDark,
+    required QuizQuestion question,
+  }) {
+    final hideFullVerse =
+        question.type == 'hide_ayah' && !_answered && !_revealHiddenVerse;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: AppTheme.ornateFrame(isDark: isDark),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'سؤال ${_currentIndex + 1} من ${_questions.length}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.gold,
+                ),
+              ),
+              Text(
+                'النقاط: ${StorageService.points}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            question.prompt,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryGreen.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.6)),
+            ),
+            child: Text(
+              hideFullVerse
+                  ? '••••• الآية مخفية بالكامل — اختر الإجابة الصحيحة •••••'
+                  : question.versePreview,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                height: 1.85,
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          if (q.type == QuizType.orderAyahs)
-            ReorderableListView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              onReorder: (oldIndex, newIndex) {
-                if (_checkedCurrent) return;
-                setState(() {
-                  if (newIndex > oldIndex) newIndex--;
-                  final item = _dragOrder.removeAt(oldIndex);
-                  _dragOrder.insert(newIndex, item);
-                });
-              },
-              children: [
-                for (int i = 0; i < _dragOrder.length; i++)
-                  Container(
-                    key: ValueKey('drag_$i${_dragOrder[i]}'),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: AppTheme.ornateFrame(isDark: isDark),
-                    child: ListTile(
-                      leading: const Icon(Icons.drag_handle, color: AppTheme.gold),
-                      title: Text(_dragOrder[i], style: const TextStyle(fontSize: 16)),
-                    ),
+
+          ...List.generate(question.options.length, (i) {
+            final opt = question.options[i];
+            Color? bgColor;
+            Color borderColor = AppTheme.gold.withValues(alpha: 0.5);
+
+            if (_answered) {
+              if (i == question.correctIndex) {
+                bgColor = Colors.green.withValues(alpha: 0.22);
+                borderColor = Colors.green;
+              } else if (i == _selectedOption) {
+                bgColor = Colors.red.withValues(alpha: 0.22);
+                borderColor = Colors.red;
+              }
+            } else if (_selectedOption == i) {
+              bgColor = AppTheme.gold.withValues(alpha: 0.2);
+              borderColor = AppTheme.gold;
+            }
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _answered ? null : () => _submitAnswer(i),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor, width: 1.5),
                   ),
-              ],
-            )
-          else
-            ...List.generate(q.options.length, (idx) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: AppTheme.ornateFrame(isDark: isDark),
-                child: RadioListTile<int>(
-                  value: idx,
-                  groupValue: _selectedOption,
-                  activeColor: AppTheme.primaryGreen,
-                  onChanged: _checkedCurrent
-                      ? null
-                      : (v) => setState(() => _selectedOption = v),
-                  title: Text(q.options[idx], style: const TextStyle(fontSize: 16)),
-                ),
-              );
-            }),
-          const SizedBox(height: 10),
-          if (!_checkedCurrent)
-            ElevatedButton(
-              onPressed: _checkAnswer,
-              child: const Text('تحقق من الإجابة'),
-            )
-          else ...[
-            if (q.hiddenOrFullAyah != null)
-              Container(
-                padding: const EdgeInsets.all(14),
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: AppTheme.ornateFrame(isDark: isDark),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'الآية الصحيحة للمراجعة:',
-                      style: TextStyle(color: AppTheme.gold, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      q.hiddenOrFullAyah!,
-                      style: const TextStyle(fontSize: 17, height: 1.8),
-                    ),
-                  ],
+                  child: Text(
+                    opt,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 16, height: 1.6),
+                  ),
                 ),
               ),
-            ElevatedButton(
+            );
+          }),
+
+          if (_answered) ...[
+            const SizedBox(height: 8),
+            ElevatedButton.icon(
               onPressed: _nextQuestion,
-              child: Text(
-                _qIndex + 1 < _questions.length ? 'السؤال التالي' : 'عرض النتيجة النهائية',
+              icon: Icon(
+                _currentIndex + 1 < _questions.length
+                    ? Icons.arrow_back_rounded
+                    : Icons.check_circle_rounded,
+              ),
+              label: Text(
+                _currentIndex + 1 < _questions.length
+                    ? 'التالي'
+                    : 'عرض النتيجة',
               ),
             ),
           ],
