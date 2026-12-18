@@ -2,100 +2,91 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   static const Color primaryGreen = Color(0xFF0B3D2E);
-  static const Color darkGreen = Color(0xFF07281E);
-  static const Color gold = Color(0xFFC8A24D);
-  static const Color lightGold = Color(0xFFE5C97B);
-  static const Color creamBg = Color(0xFFF6F0E4);
-  static const Color mushafPaper = Color(0xFFFAF3E0);
-  static const Color darkBg = Color(0xFF0E1B16);
-  static const Color darkCard = Color(0xFF152922);
+  static const Color darkGreen = Color(0xFF06261C);
+  static const Color gold = Color(0xFFD4AF37);
+  static const Color lightGold = Color(0xFFF3E09B);
+  static const Color mushafPaper = Color(0xFFF8F3E3);
+  static const Color darkSurface = Color(0xFF0F2A22);
 
-  static ThemeData lightTheme(double fontSize) => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: creamBg,
-        primaryColor: primaryGreen,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryGreen,
-          primary: primaryGreen,
-          secondary: gold,
-          surface: mushafPaper,
+  static final ThemeData lightTheme = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    primaryColor: primaryGreen,
+    scaffoldBackgroundColor: mushafPaper,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: primaryGreen,
+      brightness: Brightness.light,
+      primary: primaryGreen,
+      secondary: gold,
+      surface: mushafPaper,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: primaryGreen,
+      foregroundColor: lightGold,
+      centerTitle: true,
+      elevation: 0,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: primaryGreen,
+        foregroundColor: lightGold,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: primaryGreen,
-          foregroundColor: lightGold,
-          centerTitle: true,
-          elevation: 0,
-        ),
-        cardTheme: CardThemeData(
-          color: mushafPaper,
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: gold, width: 1.2),
-          ),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: primaryGreen,
-            foregroundColor: lightGold,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: gold, width: 1.2),
-            ),
-          ),
-        ),
-      );
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: mushafPaper,
+      indicatorColor: gold.withValues(alpha: 0.25),
+    ),
+  );
 
-  static ThemeData darkTheme(double fontSize) => ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: darkBg,
-        primaryColor: primaryGreen,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryGreen,
-          brightness: Brightness.dark,
-          primary: gold,
-          secondary: lightGold,
-          surface: darkCard,
+  static final ThemeData darkTheme = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    primaryColor: primaryGreen,
+    scaffoldBackgroundColor: darkGreen,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: primaryGreen,
+      brightness: Brightness.dark,
+      primary: primaryGreen,
+      secondary: gold,
+      surface: darkSurface,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: darkGreen,
+      foregroundColor: lightGold,
+      centerTitle: true,
+      elevation: 0,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: primaryGreen,
+        foregroundColor: lightGold,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
         ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: darkGreen,
-          foregroundColor: lightGold,
-          centerTitle: true,
-          elevation: 0,
-        ),
-        cardTheme: CardThemeData(
-          color: darkCard,
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: gold, width: 1.0),
-          ),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: gold,
-            foregroundColor: darkGreen,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-      );
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: darkSurface,
+      indicatorColor: gold.withValues(alpha: 0.28),
+    ),
+  );
 
-  static BoxDecoration ornateFrame({bool isDark = false}) {
+  static BoxDecoration ornateFrame({required bool isDark}) {
     return BoxDecoration(
-      color: isDark ? darkCard : mushafPaper,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: gold, width: 2.5),
+      color: isDark ? darkSurface : Colors.white.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: gold.withValues(alpha: isDark ? 0.75 : 0.9),
+        width: 1.5,
+      ),
       boxShadow: [
         BoxShadow(
-          color: gold.withOpacity(0.18),
-          blurRadius: 12,
-          spreadRadius: 1,
+          color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+          blurRadius: 10,
+          offset: const Offset(0, 4),
         ),
       ],
     );
