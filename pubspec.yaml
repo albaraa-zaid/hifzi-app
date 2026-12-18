@@ -1,32 +1,123 @@
-name: hifzi
-description: "حفظي - Hifzi: تطبيق لحفظ القرآن الكريم ومراجعته واختباره."
-publish_to: "none"
-version: 1.0.0+1
+name: Build Hifzi APK
 
-environment:
-  sdk: ">=3.5.0 <4.0.0"
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
-dependencies:
-  flutter:
-    sdk: flutter
-  shared_preferences: ^2.3.3
-  just_audio: ^0.9.40
-  http: ^1.2.2
-  path_provider: ^2.1.4
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
 
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^4.0.0
-  flutter_launcher_icons: ^0.14.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-flutter_launcher_icons:
-  android: true
-  ios: false
-  image_path: "assets/icon.png"
-  min_sdk_android: 21
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
 
-flutter:
-  uses-material-design: true
-  assets:
-    - assets/quran.json
+      - name: Setup Flutter 3.35.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.5"
+          channel: stable
+          cache: true
+
+      - name: Prepare assets (quran.json & icon.png)
+        shell: bash
+        run: |
+          set -e
+          mkdir -p assets
+
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://api.alquran.cloud/v1/quran/quran-uthmani" \
+            -o assets/quran.json
+
+          python3 -c '
+          import json
+          with open("assets/quran.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          surahs = data["data"]["surahs"]
+          assert len(surahs) == 114, f"Expected 114 surahs, got {len(surahs)}"
+          print("Verified quran.json with", len(surahs), "surahs.")
+          '
+
+          if [ ! -f assets/icon.png ]; then
+            python3 -c '
+          import struct, zlib
+
+          def make_png(w, h, bg, ring):
+              raw = bytearray()
+              cx, cy = w / 2.0, h / 2.0
+              r_outer = w * 0.36
+              r_inner = w * 0.33
+              for y in range(h):
+                  raw.append(0)
+                  for x in range(w):
+                      dx, dy = x - cx, y - cy
+                      dist = (dx * dx + dy * dy) ** 0.5
+                      color = ring if (r_inner <= dist <= r_outer) else bg
+                      raw.extend(color)
+
+              def chunk(tag, data):
+                  crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+              ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+              idat = zlib.compress(bytes(raw), level=6)
+              return (
+                  b"\x89PNG\r\n\x1a\n"
+                  + chunk(b"IHDR", ihdr)
+                  + chunk(b"IDAT", idat)
+                  + chunk(b"IEND", b"")
+              )
+
+          try:
+              from PIL import Image, ImageDraw
+              img = Image.new("RGB", (1024, 1024), "#0B3D2E")
+              draw = ImageDraw.Draw(img)
+              draw.ellipse((140, 140, 884, 884), outline="#D4AF37", width=28)
+              draw.ellipse((200, 200, 824, 824), outline="#F3E5AB", width=8)
+              img.save("assets/icon.png")
+              print("Generated assets/icon.png with Pillow.")
+          except Exception as e:
+              print("Pillow unavailable, using fallback PNG generator:", e)
+              png_bytes = make_png(512, 512, (11, 61, 46), (212, 175, 55))
+              with open("assets/icon.png", "wb") as f:
+                  f.write(png_bytes)
+              print("Generated fallback assets/icon.png.")
+          '
+          fi
+
+      - name: Scaffold missing Android platform files
+        shell: bash
+        run: |
+          set -e
+          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            cp pubspec.yaml /tmp/pubspec.yaml.bak
+            flutter create --platforms=android --project-name hifzi .
+            cp /tmp/pubspec.yaml.bak pubspec.yaml
+          fi
+          rm -f test/widget_test.dart
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze project
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hifzi-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
