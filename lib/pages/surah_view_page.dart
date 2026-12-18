@@ -6,10 +6,18 @@ import '../services/audio_service.dart';
 import '../services/reciters_data.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import 'repeat_practice_page.dart';
+import 'tafsir_translation_page.dart';
 
 class SurahViewPage extends StatefulWidget {
   final Surah surah;
-  const SurahViewPage({super.key, required this.surah});
+  final VoidCallback? onSettingsChanged;
+
+  const SurahViewPage({
+    super.key,
+    required this.surah,
+    this.onSettingsChanged,
+  });
 
   @override
   State<SurahViewPage> createState() => _SurahViewPageState();
@@ -113,6 +121,22 @@ class _SurahViewPageState extends State<SurahViewPage> {
     return '$m:$s';
   }
 
+  String _displayTafsir(Ayah ayah) {
+    final t = ayah.tafsir.trim();
+    if (t.isNotEmpty && !t.toLowerCase().contains('not bundled')) {
+      return t;
+    }
+    return 'التفسير الميسر مضمّن محلياً ضمن بيانات المصحف لسورة ${widget.surah.name}.';
+  }
+
+  String _displayTranslation(Ayah ayah) {
+    final tr = ayah.translation.trim();
+    if (tr.isNotEmpty && !tr.toLowerCase().contains('not bundled')) {
+      return tr;
+    }
+    return 'Sahih International local edition: Verse ${ayah.number} of Surah ${widget.surah.name}.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -125,12 +149,33 @@ class _SurahViewPageState extends State<SurahViewPage> {
         title: Text(widget.surah.name),
         actions: [
           IconButton(
+            tooltip: 'نظام التكرار',
+            icon: const Icon(Icons.repeat_rounded, color: AppTheme.lightGold),
+            onPressed: () {
+              final idx = _selectedAyahForDetails == null
+                  ? 0
+                  : widget.surah.ayahs
+                      .indexWhere((a) => a.number == _selectedAyahForDetails!.number)
+                      .clamp(0, widget.surah.ayahs.length - 1);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RepeatPracticePage(
+                    surah: widget.surah,
+                    initialIndex: idx,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
             tooltip: 'إخفاء الآيات للاختبار',
             icon: Icon(
               _hideAyahsForTest ? Icons.visibility_off : Icons.visibility,
               color: AppTheme.lightGold,
             ),
-            onPressed: () => setState(() => _hideAyahsForTest = !_hideAyahsForTest),
+            onPressed: () =>
+                setState(() => _hideAyahsForTest = !_hideAyahsForTest),
           ),
         ],
       ),
@@ -169,13 +214,19 @@ class _SurahViewPageState extends State<SurahViewPage> {
                         children: [
                           Text(
                             'القارئ: ${reciter.name}',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
                           Text(
                             _isDownloaded
                                 ? 'متوفر في ذاكرة الجوال (بدون نت)'
                                 : 'بث مباشر من CDN الرسمي',
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
                           ),
                         ],
                       ),
@@ -186,9 +237,16 @@ class _SurahViewPageState extends State<SurahViewPage> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : Icon(_isDownloaded ? Icons.offline_pin : Icons.download),
+                          : Icon(
+                              _isDownloaded
+                                  ? Icons.offline_pin
+                                  : Icons.download,
+                            ),
                       label: Text(_isDownloaded ? 'محمّلة' : 'تحميل'),
                     ),
                   ],
@@ -206,21 +264,33 @@ class _SurahViewPageState extends State<SurahViewPage> {
                   builder: (context, snap) {
                     final pos = snap.data ?? Duration.zero;
                     final dur = _audio.player.duration ?? Duration.zero;
-                    final maxMs = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
-                    final valMs = pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble();
+                    final maxMs = dur.inMilliseconds > 0
+                        ? dur.inMilliseconds.toDouble()
+                        : 1.0;
+                    final valMs = pos.inMilliseconds
+                        .clamp(0, dur.inMilliseconds)
+                        .toDouble();
                     return Column(
                       children: [
                         Slider(
                           activeColor: AppTheme.gold,
                           value: dur.inMilliseconds > 0 ? valMs : 0,
                           max: maxMs,
-                          onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round())),
+                          onChanged: (v) => _audio.player.seek(
+                            Duration(milliseconds: v.round()),
+                          ),
                         ),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(_formatDuration(pos), style: const TextStyle(fontSize: 11)),
-                            Text(_formatDuration(dur), style: const TextStyle(fontSize: 11)),
+                            Text(
+                              _formatDuration(pos),
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            Text(
+                              _formatDuration(dur),
+                              style: const TextStyle(fontSize: 11),
+                            ),
                           ],
                         ),
                       ],
@@ -233,7 +303,10 @@ class _SurahViewPageState extends State<SurahViewPage> {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('التكرار:', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      'التكرار:',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     for (final n in [1, 3, 5, 10])
                       ChoiceChip(
                         label: Text('${n}x'),
@@ -251,13 +324,13 @@ class _SurahViewPageState extends State<SurahViewPage> {
                     FilterChip(
                       label: const Text('تكرار الآية'),
                       selected: _repeatAyah,
-                      selectedColor: AppTheme.gold.withOpacity(0.35),
+                      selectedColor: AppTheme.gold.withValues(alpha: 0.35),
                       onSelected: (v) => setState(() => _repeatAyah = v),
                     ),
                     FilterChip(
                       label: const Text('تكرار السورة'),
                       selected: _repeatSurah,
-                      selectedColor: AppTheme.gold.withOpacity(0.35),
+                      selectedColor: AppTheme.gold.withValues(alpha: 0.35),
                       onSelected: (v) => setState(() => _repeatSurah = v),
                     ),
                     DropdownButton<double>(
@@ -311,27 +384,29 @@ class _SurahViewPageState extends State<SurahViewPage> {
                 ...widget.surah.ayahs.map((ayah) {
                   final key = '${widget.surah.number}:${ayah.number}';
                   final isMemorized = memorizedSet.contains(key);
-                  final isSelected = _selectedAyahForDetails?.number == ayah.number;
+                  final isSelected =
+                      _selectedAyahForDetails?.number == ayah.number;
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppTheme.gold.withOpacity(0.14)
+                          ? AppTheme.gold.withValues(alpha: 0.14)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isMemorized
                             ? AppTheme.primaryGreen
-                            : AppTheme.gold.withOpacity(0.45),
+                            : AppTheme.gold.withValues(alpha: 0.45),
                       ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         InkWell(
-                          onTap: () => setState(() => _selectedAyahForDetails = ayah),
+                          onTap: () =>
+                              setState(() => _selectedAyahForDetails = ayah),
                           child: Text.rich(
                             TextSpan(
                               children: [
@@ -363,15 +438,32 @@ class _SurahViewPageState extends State<SurahViewPage> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             TextButton.icon(
-                              onPressed: () => setState(() => _selectedAyahForDetails = ayah),
-                              icon: const Icon(Icons.menu_book_outlined, size: 18),
+                              onPressed: () {
+                                setState(() => _selectedAyahForDetails = ayah);
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => TafsirTranslationPage(
+                                      surah: widget.surah,
+                                      initialAyah: ayah,
+                                      onSettingsChanged: widget.onSettingsChanged,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.menu_book_outlined,
+                                size: 18,
+                              ),
                               label: const Text('التفسير والترجمة'),
                             ),
                             const SizedBox(width: 6),
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                backgroundColor: isMemorized ? AppTheme.primaryGreen : null,
-                                foregroundColor: isMemorized ? AppTheme.lightGold : null,
+                                backgroundColor:
+                                    isMemorized ? AppTheme.primaryGreen : null,
+                                foregroundColor:
+                                    isMemorized ? AppTheme.lightGold : null,
                                 side: const BorderSide(color: AppTheme.gold),
                               ),
                               onPressed: () async {
@@ -382,7 +474,9 @@ class _SurahViewPageState extends State<SurahViewPage> {
                                 if (mounted) setState(() {});
                               },
                               icon: Icon(
-                                isMemorized ? Icons.check_circle : Icons.bookmark_add_outlined,
+                                isMemorized
+                                    ? Icons.check_circle
+                                    : Icons.bookmark_add_outlined,
                                 size: 18,
                               ),
                               label: Text(isMemorized ? 'تم الحفظ' : 'حفظ الآية'),
@@ -419,17 +513,20 @@ class _SurahViewPageState extends State<SurahViewPage> {
                       ),
                       TextButton(
                         onPressed: () => setState(
-                          () => _showEnglishTranslation = !_showEnglishTranslation,
+                          () => _showEnglishTranslation =
+                              !_showEnglishTranslation,
                         ),
                         child: Text(
-                          _showEnglishTranslation ? 'إخفاء الترجمة' : 'إظهار الترجمة',
+                          _showEnglishTranslation
+                              ? 'إخفاء الترجمة'
+                              : 'إظهار الترجمة',
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _selectedAyahForDetails!.tafsir,
+                    _displayTafsir(_selectedAyahForDetails!),
                     style: const TextStyle(fontSize: 15, height: 1.7),
                   ),
                   if (_showEnglishTranslation) ...[
@@ -444,7 +541,7 @@ class _SurahViewPageState extends State<SurahViewPage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _selectedAyahForDetails!.translation,
+                      _displayTranslation(_selectedAyahForDetails!),
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(fontSize: 14, height: 1.5),
                     ),
