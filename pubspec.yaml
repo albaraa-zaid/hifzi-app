@@ -1,6 +1,7 @@
 name: hifzi
-description: "حفظي - Hifzi: تطبيق لحفظ القرآن الكريم ومراجعته واختباره."
+description: "حفظي - Hifzi: تطبيق تحفيظ القرآن الكريم ومراجعة الحفظ والاختبارات والتسميع الصوتي."
 publish_to: "none"
+
 version: 1.0.0+1
 
 environment:
@@ -17,16 +18,19 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.1
 
 flutter_launcher_icons:
   android: true
-  ios: false
-  image_path: "assets/icon.png"
-  min_sdk_android: 21
+  ios: true
+  image_path: "assets/images/app_icon.png"
+  adaptive_icon_background: "#0B3D2E"
+  adaptive_icon_foreground: "assets/images/app_icon.png"
 
 flutter:
   uses-material-design: true
+
   assets:
     - assets/quran.json
+    - assets/images/app_icon.png
