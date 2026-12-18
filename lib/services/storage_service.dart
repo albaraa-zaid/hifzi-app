@@ -1,191 +1,211 @@
-import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageService {
-  static late SharedPreferences _prefs;
+  static SharedPreferences? _prefs;
+
+  static const String _keyOnboardingDone = 'onboarding_done';
+  static const String _keyIsDark = 'is_dark';
+  static const String _keyFontSize = 'font_size';
+  static const String _keyReciterCode = 'reciter_code';
+  static const String _keyRemindersEnabled = 'reminders_enabled';
+  static const String _keyReminderTime = 'reminder_time';
+  static const String _keyPoints = 'points';
+  static const String _keyStreak = 'streak';
+  static const String _keyListeningMinutes = 'listening_minutes';
+  static const String _keyLastSurah = 'last_surah';
+  static const String _keyFromAyah = 'from_ayah';
+  static const String _keyToAyah = 'to_ayah';
+  static const String _keyLastQuizScore = 'last_quiz_score';
+  static const String _keyMemorizedAyahs = 'memorized_ayahs';
+  static const String _keyFavorites = 'favorites';
+  static const String _keyActivityLog = 'activity_log';
+  static const String _keyNotePrefix = 'note_';
 
   static Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
+    _prefs ??= await SharedPreferences.getInstance();
   }
 
-  // الترحيب والاسم
-  static bool get onboardingCompleted =>
-      _prefs.getBool('onboarding_completed') ?? false;
-  static Future<void> setOnboardingCompleted(bool value) =>
-      _prefs.setBool('onboarding_completed', value);
-
-  static String get userName => _prefs.getString('user_name') ?? '';
-  static Future<void> setUserName(String value) =>
-      _prefs.setString('user_name', value);
-
-  // الإعدادات
-  static int get dailyGoal => _prefs.getInt('daily_goal') ?? 5;
-  static Future<void> setDailyGoal(int value) =>
-      _prefs.setInt('daily_goal', value);
-
-  static String get reciterCode =>
-      _prefs.getString('reciter_code') ?? 'ar.alafasy';
-  static Future<void> setReciterCode(String value) =>
-      _prefs.setString('reciter_code', value);
-
-  static bool get isDark => _prefs.getBool('is_dark') ?? false;
-  static Future<void> setIsDark(bool value) => _prefs.setBool('is_dark', value);
-
-  static double get fontSize => _prefs.getDouble('font_size') ?? 24.0;
-  static Future<void> setFontSize(double value) =>
-      _prefs.setDouble('font_size', value);
-
-  static bool get dailyReminder => _prefs.getBool('daily_reminder') ?? false;
-  static Future<void> setDailyReminder(bool value) =>
-      _prefs.setBool('daily_reminder', value);
-
-  static String get language => _prefs.getString('language') ?? 'العربية';
-  static Future<void> setLanguage(String value) =>
-      _prefs.setString('language', value);
-
-  static bool get isGoldenMember => _prefs.getBool('golden_member') ?? false;
-  static Future<void> setGoldenMember(bool value) =>
-      _prefs.setBool('golden_member', value);
-
-  // التقدم الحقيقي (يبدأ من 0 دائماً)
-  static List<String> get memorizedAyahs =>
-      _prefs.getStringList('memorized_ayahs') ?? const <String>[];
-
-  static Future<bool> toggleMemorized(int surahNumber, int ayahNumber) async {
-    final key = '$surahNumber:$ayahNumber';
-    final list = List<String>.from(memorizedAyahs);
-    final added = !list.contains(key);
-    if (added) {
-      list.add(key);
-      await setPoints(points + 10);
-      await recordTodayActivity(ayahsDelta: 1);
-    } else {
-      list.remove(key);
+  static SharedPreferences get _p {
+    final p = _prefs;
+    if (p == null) {
+      throw StateError('StorageService.init() must be called before use.');
     }
-    await _prefs.setStringList('memorized_ayahs', list);
-    return added;
+    return p;
   }
 
-  static int get points => _prefs.getInt('points') ?? 0;
-  static Future<void> setPoints(int value) => _prefs.setInt('points', value);
+  // Onboarding
+  static bool get onboardingDone => _p.getBool(_keyOnboardingDone) ?? false;
+  static Future<void> setOnboardingDone(bool value) =>
+      _p.setBool(_keyOnboardingDone, value);
 
-  static int get streakDays => _prefs.getInt('streak_days') ?? 0;
-  static Future<void> setStreakDays(int value) =>
-      _prefs.setInt('streak_days', value);
+  // Theme & Typography
+  static bool get isDark => _p.getBool(_keyIsDark) ?? false;
+  static Future<void> setIsDark(bool value) => _p.setBool(_keyIsDark, value);
 
-  static int get activeDaysCount => _prefs.getInt('active_days_count') ?? 0;
-  static int get listeningMinutes => _prefs.getInt('listening_minutes') ?? 0;
+  static double get fontSize => _p.getDouble(_keyFontSize) ?? 24.0;
+  static Future<void> setFontSize(double value) =>
+      _p.setDouble(_keyFontSize, value);
 
+  // Reciter
+  static String get reciterCode =>
+      _p.getString(_keyReciterCode) ?? 'ar.alafasy';
+  static Future<void> setReciterCode(String code) =>
+      _p.setString(_keyReciterCode, code);
+
+  // Reminders
+  static bool get remindersEnabled => _p.getBool(_keyRemindersEnabled) ?? false;
+  static Future<void> setRemindersEnabled(bool value) =>
+      _p.setBool(_keyRemindersEnabled, value);
+
+  static String get reminderTime => _p.getString(_keyReminderTime) ?? '20:00';
+  static Future<void> setReminderTime(String value) =>
+      _p.setString(_keyReminderTime, value);
+
+  // Progress & Stats (Golden Rule: starts at 0)
+  static int get points => _p.getInt(_keyPoints) ?? 0;
+  static Future<void> setPoints(int value) =>
+      _p.setInt(_keyPoints, value < 0 ? 0 : value);
+
+  static int get streak => _p.getInt(_keyStreak) ?? 0;
+  static Future<void> setStreak(int value) =>
+      _p.setInt(_keyStreak, value < 0 ? 0 : value);
+
+  static int get listeningMinutes => _p.getInt(_keyListeningMinutes) ?? 0;
   static Future<void> addListeningMinutes(int minutes) async {
     if (minutes <= 0) return;
-    await _prefs.setInt('listening_minutes', listeningMinutes + minutes);
+    await _p.setInt(_keyListeningMinutes, listeningMinutes + minutes);
     await recordTodayActivity(minutesDelta: minutes);
   }
 
-  static String get lastQuizScore =>
-      _prefs.getString('last_quiz_score') ?? 'لم تختبر بعد';
-  static Future<void> setLastQuizScore(String value) =>
-      _prefs.setString('last_quiz_score', value);
-
-  // متابعة الحفظ (من آية إلى آية)
-  static int get lastSurah => _prefs.getInt('last_surah') ?? 0;
-  static int get lastFromAyah => _prefs.getInt('last_from_ayah') ?? 1;
-  static int get lastToAyah => _prefs.getInt('last_to_ayah') ?? 5;
+  static int get lastSurah => _p.getInt(_keyLastSurah) ?? 0;
+  static int get fromAyah => _p.getInt(_keyFromAyah) ?? 1;
+  static int get toAyah => _p.getInt(_keyToAyah) ?? 1;
 
   static Future<void> setReadingRange({
     required int surahNumber,
-    int fromAyah = 1,
-    int toAyah = 5,
+    required int fromAyah,
+    required int toAyah,
   }) async {
-    await _prefs.setInt('last_surah', surahNumber);
-    await _prefs.setInt('last_from_ayah', fromAyah);
-    await _prefs.setInt('last_to_ayah', toAyah);
-    final opened = List<String>.from(openedSurahs);
-    final key = '$surahNumber';
-    if (!opened.contains(key)) {
-      opened.add(key);
-      await _prefs.setStringList('opened_surahs', opened);
-    }
-    await recordTodayActivity(ayahsDelta: 0);
+    await _p.setInt(_keyLastSurah, surahNumber);
+    await _p.setInt(_keyFromAyah, fromAyah);
+    await _p.setInt(_keyToAyah, toAyah);
   }
 
-  static List<String> get openedSurahs =>
-      _prefs.getStringList('opened_surahs') ?? const <String>[];
+  static String get lastQuizScore => _p.getString(_keyLastQuizScore) ?? '—';
+  static Future<void> setLastQuizScore(String score) =>
+      _p.setString(_keyLastQuizScore, score);
 
-  // المفضلة (افتراضياً 3 سور كحد أقصى للعرض في الإحصائيات إذا لم يضف المستخدم، أو حسب اختياره)
-  static List<String> get favorites =>
-      _prefs.getStringList('favorites') ?? const <String>[];
+  // Memorized Ayahs ("surah:ayah")
+  static List<String> get memorizedAyahs =>
+      _p.getStringList(_keyMemorizedAyahs) ?? const [];
+
+  static Future<void> toggleMemorized(int surahNumber, int ayahNumber) async {
+    final key = '$surahNumber:$ayahNumber';
+    final list = List<String>.from(memorizedAyahs);
+    if (list.contains(key)) {
+      list.remove(key);
+    } else {
+      list.add(key);
+      await setPoints(points + 5);
+      await recordTodayActivity(ayahsDelta: 1);
+    }
+    await _p.setStringList(_keyMemorizedAyahs, list);
+  }
+
+  // Favorites ("surah")
+  static List<String> get favorites => _p.getStringList(_keyFavorites) ?? const [];
 
   static Future<void> toggleFavorite(int surahNumber) async {
-    final list = List<String>.from(favorites);
     final key = '$surahNumber';
+    final list = List<String>.from(favorites);
     if (list.contains(key)) {
       list.remove(key);
     } else {
       list.add(key);
     }
-    await _prefs.setStringList('favorites', list);
+    await _p.setStringList(_keyFavorites, list);
   }
 
-  // ملاحظات التفسير
+  // Notes per ayah
   static String getNote(int surahNumber, int ayahNumber) =>
-      _prefs.getString('note_${surahNumber}_$ayahNumber') ?? '';
+      _p.getString('$_keyNotePrefix${surahNumber}_$ayahNumber') ?? '';
 
   static Future<void> setNote(int surahNumber, int ayahNumber, String note) =>
-      _prefs.setString('note_${surahNumber}_$ayahNumber', note);
+      _p.setString('$_keyNotePrefix${surahNumber}_$ayahNumber', note);
 
-  // نشاط الأسبوع (7 أيام)
-  static String _dayKey(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  // Daily activity log ("YYYY-MM-DD:ayahs:minutes:quizzes")
+  static List<String> get activityLog =>
+      _p.getStringList(_keyActivityLog) ?? const [];
 
-  static Map<String, int> get weeklyActivity {
-    final raw = _prefs.getString('weekly_activity_json');
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map((k, v) => MapEntry(k, (v as num).toInt()));
-    } catch (_) {
-      return {};
-    }
+  static String _todayKey() {
+    final now = DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 
   static Future<void> recordTodayActivity({
     int ayahsDelta = 0,
     int minutesDelta = 0,
+    int quizDelta = 0,
   }) async {
-    final now = DateTime.now();
-    final todayKey = _dayKey(now);
-    final map = weeklyActivity;
-    final prev = map[todayKey] ?? 0;
-    final added = (ayahsDelta > 0 ? ayahsDelta : 0) + (minutesDelta > 0 ? 1 : 0);
-    map[todayKey] = prev + (added > 0 ? added : (prev == 0 ? 1 : 0));
+    final today = _todayKey();
+    final entries = List<String>.from(activityLog);
+    int ayahs = 0;
+    int minutes = 0;
+    int quizzes = 0;
+    int existingIndex = -1;
 
-    final lastActive = _prefs.getString('last_active_day');
-    if (lastActive != todayKey) {
-      await _prefs.setString('last_active_day', todayKey);
-      await _prefs.setInt('active_days_count', activeDaysCount + 1);
-      final yesterdayKey = _dayKey(now.subtract(const Duration(days: 1)));
-      if (lastActive == yesterdayKey) {
-        await setStreakDays(streakDays + 1);
-      } else {
-        await setStreakDays(1);
+    for (int i = 0; i < entries.length; i++) {
+      final parts = entries[i].split(':');
+      if (parts.isNotEmpty && parts[0] == today) {
+        existingIndex = i;
+        ayahs = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+        minutes = parts.length > 2 ? (int.tryParse(parts[2]) ?? 0) : 0;
+        quizzes = parts.length > 3 ? (int.tryParse(parts[3]) ?? 0) : 0;
+        break;
       }
     }
 
-    await _prefs.setString('weekly_activity_json', jsonEncode(map));
+    ayahs += ayahsDelta;
+    minutes += minutesDelta;
+    quizzes += quizDelta;
+
+    final updated = '$today:$ayahs:$minutes:$quizzes';
+    if (existingIndex >= 0) {
+      entries[existingIndex] = updated;
+    } else {
+      entries.add(updated);
+    }
+
+    await _p.setStringList(_keyActivityLog, entries);
+    if (streak == 0 && (ayahs > 0 || minutes > 0 || quizzes > 0)) {
+      await setStreak(1);
+    }
   }
 
-  static List<int> getLast7DaysActivity() {
-    final map = weeklyActivity;
-    final now = DateTime.now();
-    return List.generate(7, (i) {
-      final day = now.subtract(Duration(days: 6 - i));
-      return map[_dayKey(day)] ?? 0;
-    });
-  }
-
-  // تسجيل الخروج (مسح بيانات المستخدم مع الحفاظ على عدم وجود تقدم وهمي)
-  static Future<void> signOut() async {
-    await _prefs.clear();
+  // Reset all data
+  static Future<void> resetAllData() async {
+    final keys = _p.getKeys().toList();
+    for (final k in keys) {
+      await _p.remove(k);
+    }
+    await _p.setBool(_keyOnboardingDone, true);
+    await _p.setBool(_keyIsDark, false);
+    await _p.setDouble(_keyFontSize, 24.0);
+    await _p.setString(_keyReciterCode, 'ar.alafasy');
+    await _p.setBool(_keyRemindersEnabled, false);
+    await _p.setString(_keyReminderTime, '20:00');
+    await _p.setInt(_keyPoints, 0);
+    await _p.setInt(_keyStreak, 0);
+    await _p.setInt(_keyListeningMinutes, 0);
+    await _p.setInt(_keyLastSurah, 0);
+    await _p.setInt(_keyFromAyah, 1);
+    await _p.setInt(_keyToAyah, 1);
+    await _p.setString(_keyLastQuizScore, '—');
+    await _p.setStringList(_keyMemorizedAyahs, const []);
+    await _p.setStringList(_keyFavorites, const []);
+    await _p.setStringList(_keyActivityLog, const []);
   }
 }
