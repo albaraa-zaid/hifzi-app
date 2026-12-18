@@ -127,6 +127,15 @@ jobs:
           print("Generated:", out_path, os.path.getsize(out_path))
           EOF
 
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Scaffold Android platform files if missing
+        run: |
+          if [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
+            flutter create . --platforms=android --org com.hifzi.app --project-name hifzi
+          fi
+
       - name: Set Android app name to حفظي
         run: |
           python3 - <<'EOF'
@@ -145,9 +154,6 @@ jobs:
                       f.write(updated)
                   print("Updated android:label in", path)
           EOF
-
-      - name: Install dependencies
-        run: flutter pub get
 
       - name: Generate launcher icons
         run: dart run flutter_launcher_icons
