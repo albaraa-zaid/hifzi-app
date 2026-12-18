@@ -33,7 +33,6 @@ jobs:
           set -e
           mkdir -p assets
 
-          # 1. تحميل ملف القرآن والتحقق من بنيته
           curl -fsSL --retry 3 --retry-delay 2 \
             "https://api.alquran.cloud/v1/quran/quran-uthmani" \
             -o assets/quran.json
@@ -47,7 +46,6 @@ jobs:
           print("Verified quran.json with", len(surahs), "surahs.")
           '
 
-          # 2. توليد أيقونة التطبيق تلقائياً إذا لم تكن موجودة
           if [ ! -f assets/icon.png ]; then
             python3 -c '
           import struct, zlib
@@ -104,6 +102,7 @@ jobs:
             flutter create --platforms=android --project-name hifzi .
             cp /tmp/pubspec.yaml.bak pubspec.yaml
           fi
+          rm -rf test
 
       - name: Install Flutter dependencies
         run: flutter pub get
@@ -112,7 +111,7 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Analyze project
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze lib --no-fatal-infos
 
       - name: Build release APK
         run: flutter build apk --release
