@@ -29,11 +29,6 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Ensure Android NDK 27.0.12077973
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "ndk;27.0.12077973" "platforms;android-35" "build-tools;35.0.0"
-
       - name: Download Quran Uthmani JSON
         run: |
           mkdir -p assets
