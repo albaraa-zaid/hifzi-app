@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'pages/audio_recitation_test_page.dart';
+import 'pages/home_page.dart';
 import 'pages/mushaf_list_page.dart';
-import 'pages/profile_page.dart';
+import 'pages/onboarding_page.dart';
 import 'pages/quizzes_page.dart';
 import 'pages/settings_page.dart';
+import 'pages/stats_page.dart';
+import 'services/quran_service.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await StorageService.init();
+  await QuranService.loadQuran();
   runApp(const HifziApp());
 }
 
@@ -20,8 +25,14 @@ class HifziApp extends StatefulWidget {
 }
 
 class _HifziAppState extends State<HifziApp> {
+  bool _isDark = StorageService.isDark;
+  bool _onboardingDone = StorageService.onboardingDone;
+
   void _refreshApp() {
-    if (mounted) setState(() {});
+    setState(() {
+      _isDark = StorageService.isDark;
+      _onboardingDone = StorageService.onboardingDone;
+    });
   }
 
   @override
@@ -29,38 +40,53 @@ class _HifziAppState extends State<HifziApp> {
     return MaterialApp(
       title: 'حفظي - Hifzi',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(StorageService.fontSize),
-      darkTheme: AppTheme.darkTheme(StorageService.fontSize),
-      themeMode: StorageService.isDark ? ThemeMode.dark : ThemeMode.light,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       builder: (context, child) {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: HifziHomeShell(onSettingsChanged: _refreshApp),
+      home: _onboardingDone
+          ? MainShell(onSettingsChanged: _refreshApp)
+          : OnboardingPage(onCompleted: _refreshApp),
     );
   }
 }
 
-class HifziHomeShell extends StatefulWidget {
+class MainShell extends StatefulWidget {
   final VoidCallback onSettingsChanged;
-  const HifziHomeShell({super.key, required this.onSettingsChanged});
+  const MainShell({super.key, required this.onSettingsChanged});
 
   @override
-  State<HifziHomeShell> createState() => _HifziHomeShellState();
+  State<MainShell> createState() => _MainShellState();
 }
 
-class _HifziHomeShellState extends State<HifziHomeShell> {
+class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+
+  void _openTab(int index) {
+    setState(() => _currentIndex = index.clamp(0, 5));
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const MushafListPage(),
+      HomePage(
+        onNavigateTab: _openTab,
+        onSettingsChanged: widget.onSettingsChanged,
+      ),
+      MushafListPage(
+        onOpenSettings: () => _openTab(5),
+      ),
       const QuizzesPage(),
-      SettingsPage(onChanged: widget.onSettingsChanged),
-      const ProfilePage(),
+      const AudioRecitationTestPage(),
+      const StatsPage(),
+      SettingsPage(
+        onSettingsChanged: widget.onSettingsChanged,
+      ),
     ];
 
     return Scaffold(
@@ -68,40 +94,17 @@ class _HifziHomeShellState extends State<HifziHomeShell> {
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppTheme.gold, width: 1.5)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) => setState(() => _currentIndex = index),
-          backgroundColor: Theme.of(context).brightness == Brightness.dark
-              ? AppTheme.darkGreen
-              : AppTheme.mushafPaper,
-          indicatorColor: AppTheme.primaryGreen,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book, color: AppTheme.lightGold),
-              label: 'المصحف',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.quiz_outlined),
-              selectedIcon: Icon(Icons.quiz, color: AppTheme.lightGold),
-              label: 'الاختبارات',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings, color: AppTheme.lightGold),
-              label: 'الإعدادات',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person, color: AppTheme.lightGold),
-              label: 'حسابي',
-            ),
-          ],
-        ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: _openTab,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+          NavigationDestination(icon: Icon(Icons.menu_book_rounded), label: 'المصحف'),
+          NavigationDestination(icon: Icon(Icons.quiz_rounded), label: 'الاختبارات'),
+          NavigationDestination(icon: Icon(Icons.mic_rounded), label: 'التسميع'),
+          NavigationDestination(icon: Icon(Icons.bar_chart_rounded), label: 'الإحصاءات'),
+          NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'الإعدادات'),
+        ],
       ),
     );
   }
