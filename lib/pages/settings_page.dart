@@ -76,6 +76,10 @@ class _SettingsPageState extends State<SettingsPage> {
       _fontSize = StorageService.fontSize.clamp(18.0, 40.0);
       _reciterCode = StorageService.reciterCode;
       _remindersEnabled = StorageService.remindersEnabled;
+      final parts = StorageService.reminderTime.split(':');
+      final h = int.tryParse(parts.first) ?? 20;
+      final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+      _reminderTime = TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
     });
     widget.onSettingsChanged?.call();
 
@@ -97,7 +101,6 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // السمة
           Container(
             decoration: AppTheme.ornateFrame(isDark: isDark),
             child: SwitchListTile(
@@ -107,7 +110,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               subtitle: const Text('التبديل بين النهاري والليلي الزمردي'),
               value: _isDark,
-              activeColor: AppTheme.gold,
+              activeThumbColor: AppTheme.gold,
               onChanged: (v) async {
                 setState(() => _isDark = v);
                 await StorageService.setIsDark(v);
@@ -116,8 +119,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 12),
-
-          // حجم الخط
           Container(
             padding: const EdgeInsets.all(16),
             decoration: AppTheme.ornateFrame(isDark: isDark),
@@ -160,8 +161,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 12),
-
-          // القارئ الافتراضي
           Container(
             padding: const EdgeInsets.all(16),
             decoration: AppTheme.ornateFrame(isDark: isDark),
@@ -174,7 +173,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: currentReciter.code,
+                  initialValue: currentReciter.code,
                   isExpanded: true,
                   decoration: InputDecoration(
                     border: OutlineInputBorder(
@@ -200,8 +199,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 12),
-
-          // التذكيرات
           Container(
             decoration: AppTheme.ornateFrame(isDark: isDark),
             child: Column(
@@ -212,7 +209,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   value: _remindersEnabled,
-                  activeColor: AppTheme.gold,
+                  activeThumbColor: AppTheme.gold,
                   onChanged: (v) async {
                     setState(() => _remindersEnabled = v);
                     await StorageService.setRemindersEnabled(v);
@@ -230,8 +227,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
-
-          // مسح البيانات
           Container(
             padding: const EdgeInsets.all(16),
             decoration: AppTheme.ornateFrame(isDark: isDark),
