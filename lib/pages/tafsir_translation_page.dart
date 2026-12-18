@@ -145,9 +145,11 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
   Widget build(BuildContext context) {
     final tafsirText = _resolvedTafsir();
     final translationText = _resolvedTranslation();
+    final ThemeData currentTheme =
+        _isDark ? AppTheme.darkTheme : AppTheme.lightTheme;
 
     return Theme(
-      data: _isDark ? AppTheme.darkTheme : AppTheme.lightTheme,
+      data: currentTheme,
       child: Directionality(
         textDirection: _isRtl ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
@@ -157,7 +159,6 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // اختيار الآية
               SizedBox(
                 height: 44,
                 child: ListView.separated(
@@ -177,28 +178,20 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // نص الآية كامل بإطار ذهبي
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: AppTheme.ornateFrame(isDark: _isDark),
-                child: Column(
-                  children: [
-                    Text(
-                      '${_ayah.text} ﴿${_ayah.number}﴾',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: _fontSize,
-                        fontWeight: FontWeight.bold,
-                        height: 1.9,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '${_ayah.text} ﴿${_ayah.number}﴾',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: _fontSize,
+                    fontWeight: FontWeight.bold,
+                    height: 1.9,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
-
-              // أزرار: RTL / تلاوة / نسخ / الخط / ليلي / إعدادات
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -239,8 +232,6 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                 ],
               ),
               const SizedBox(height: 12),
-
-              // مشغل صوتي مختصر
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: AppTheme.ornateFrame(isDark: _isDark),
@@ -288,8 +279,6 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // التفسير الميسر
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: AppTheme.ornateFrame(isDark: _isDark),
@@ -313,8 +302,6 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // الترجمة الإنجليزية
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: AppTheme.ornateFrame(isDark: _isDark),
@@ -339,8 +326,6 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // حفظ الملاحظة + مشاركة التفسير
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: AppTheme.ornateFrame(isDark: _isDark),
