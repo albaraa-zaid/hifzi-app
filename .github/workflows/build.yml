@@ -127,6 +127,30 @@ jobs:
           print("Generated:", out_path, os.path.getsize(out_path))
           EOF
 
+      - name: Disable iOS icons in flutter_launcher_icons
+        run: |
+          python3 - <<'EOF'
+          import re
+          path = "pubspec.yaml"
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+          if "flutter_launcher_icons:" in content:
+              if re.search(r'(?m)^(\s*)ios:\s*true\s*$', content):
+                  updated = re.sub(r'(?m)^(\s*)ios:\s*true\s*$', r'\1ios: false', content)
+              elif not re.search(r'(?m)^\s*ios:\s*false\s*$', content):
+                  updated = re.sub(
+                      r'(?m)^flutter_launcher_icons:\s*\n',
+                      'flutter_launcher_icons:\n  ios: false\n',
+                      content,
+                      count=1,
+                  )
+              else:
+                  updated = content
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(updated)
+              print("Updated flutter_launcher_icons ios: false")
+          EOF
+
       - name: Install dependencies
         run: flutter pub get
 
