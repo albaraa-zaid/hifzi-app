@@ -29,8 +29,8 @@ class _HifziAppState extends State<HifziApp> {
     return MaterialApp(
       title: 'حفظي - Hifzi',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme(StorageService.fontSize),
+      darkTheme: AppTheme.darkTheme(StorageService.fontSize),
       themeMode: StorageService.isDark ? ThemeMode.dark : ThemeMode.light,
       builder: (context, child) {
         return Directionality(
