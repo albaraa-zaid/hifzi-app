@@ -6,17 +6,13 @@ import '../theme/app_theme.dart';
 import 'surah_view_page.dart';
 
 class HomePage extends StatefulWidget {
-  final VoidCallback onOpenMushaf;
-  final VoidCallback onOpenQuizzes;
-  final VoidCallback onOpenStats;
-  final VoidCallback onOpenAudioRecitation;
+  final void Function(int tabIndex)? onNavigateTab;
+  final VoidCallback? onSettingsChanged;
 
   const HomePage({
     super.key,
-    required this.onOpenMushaf,
-    required this.onOpenQuizzes,
-    required this.onOpenStats,
-    required this.onOpenAudioRecitation,
+    this.onNavigateTab,
+    this.onSettingsChanged,
   });
 
   @override
@@ -33,29 +29,33 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadSurahs() async {
-    final s = await QuranService.loadQuran();
-    if (mounted) setState(() => _surahs = s);
+    final surahs = await QuranService.loadQuran();
+    if (!mounted) return;
+    setState(() => _surahs = surahs);
   }
 
   Future<void> _continueReading() async {
-    if (_surahs.isEmpty) {
-      widget.onOpenMushaf();
+    final surahNum = StorageService.lastSurah > 0 ? StorageService.lastSurah : 1;
+    final surah = _surahs.isNotEmpty
+        ? _surahs.firstWhere(
+            (s) => s.number == surahNum,
+            orElse: () => _surahs.first,
+          )
+        : null;
+
+    if (surah == null) {
+      widget.onNavigateTab?.call(1);
       return;
     }
-    final lastId = StorageService.lastSurah;
-    final target = _surahs.firstWhere(
-      (s) => s.number == (lastId > 0 ? lastId : 1),
-      orElse: () => _surahs.first,
-    );
-    await StorageService.setReadingRange(
-      surahNumber: target.number,
-      fromAyah: StorageService.lastFromAyah,
-      toAyah: StorageService.lastToAyah,
-    );
-    if (!mounted) return;
+
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => SurahViewPage(surah: target)),
+      MaterialPageRoute(
+        builder: (_) => SurahViewPage(
+          surah: surah,
+          onSettingsChanged: widget.onSettingsChanged,
+        ),
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -63,404 +63,205 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final userName = StorageService.userName.trim().isEmpty
-        ? 'ضيفنا الكريم'
-        : StorageService.userName.trim();
-    final streak = StorageService.streakDays;
-    final goal = StorageService.dailyGoal;
-    final memorized = StorageService.memorizedAyahs.length;
-    final goalPercent = goal > 0 ? (memorized / goal).clamp(0.0, 1.0) : 0.0;
+    final memorizedCount = StorageService.memorizedAyahs.length;
+    final points = StorageService.points;
+    final streak = StorageService.streak;
+    final minutes = StorageService.listeningMinutes;
+    final lastSurah = StorageService.lastSurah;
 
-    final lastSurahNum = StorageService.lastSurah;
-    final lastSurahName = lastSurahNum > 0 && _surahs.isNotEmpty
+    final surahTitle = lastSurah > 0 && _surahs.isNotEmpty
         ? _surahs
             .firstWhere(
-              (s) => s.number == lastSurahNum,
+              (s) => s.number == lastSurah,
               orElse: () => _surahs.first,
             )
             .name
         : 'لم تبدأ بعد';
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await _loadSurahs();
-          if (mounted) setState(() {});
-        },
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            // الترويسة: تحية + اسم المستخدم + سلسلة الأيام
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
-              decoration: const BoxDecoration(
-                color: AppTheme.primaryGreen,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-                border: Border(
-                  bottom: BorderSide(color: AppTheme.gold, width: 2.5),
+      appBar: AppBar(
+        title: const Text('حفظي - Hifzi'),
+        actions: [
+          IconButton(
+            tooltip: 'الوضع الليلي/النهاري',
+            icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+            onPressed: () async {
+              await StorageService.setIsDark(!isDark);
+              widget.onSettingsChanged?.call();
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // بطاقة الترحيب والمتابعة
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: AppTheme.ornateFrame(isDark: isDark),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'مرحباً بك في حفظي',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.gold,
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'السلام عليكم،',
-                            style: TextStyle(color: Colors.white70, fontSize: 14),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            userName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.darkGreen,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: AppTheme.gold),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('🔥', style: TextStyle(fontSize: 16)),
-                            const SizedBox(width: 6),
-                            Text(
-                              '$streak يوم',
-                              style: const TextStyle(
-                                color: AppTheme.lightGold,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  // هدف اليوم + دائرة تقدم %
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppTheme.darkGreen.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppTheme.gold.withValues(alpha: 0.8)),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 64,
-                          height: 64,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              CircularProgressIndicator(
-                                value: goalPercent,
-                                strokeWidth: 6,
-                                backgroundColor: Colors.white12,
-                                color: AppTheme.gold,
-                              ),
-                              Text(
-                                '${(goalPercent * 100).round()}%',
-                                style: const TextStyle(
-                                  color: AppTheme.lightGold,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'هدف اليوم',
-                                style: TextStyle(
-                                  color: AppTheme.lightGold,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'حفظ $goal آيات • المحفوظ فعلياً: $memorized آية',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                const SizedBox(height: 6),
+                Text(
+                  lastSurah > 0
+                      ? 'آخر قراءة: $surahTitle (الآيات ${StorageService.fromAyah} - ${StorageService.toAyah})'
+                      : 'ابدأ أول جلسة قراءة أو حفظ من المصحف الشريف.',
+                  style: const TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: _continueReading,
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: Text(lastSurah > 0 ? 'متابعة القراءة' : 'فتح المصحف'),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: 14),
 
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // بطاقة متابعة الحفظ
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: AppTheme.ornateFrame(isDark: isDark),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          backgroundColor: AppTheme.primaryGreen,
-                          child: Icon(
-                            Icons.bookmark_rounded,
-                            color: AppTheme.lightGold,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'متابعة الحفظ',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                lastSurahNum > 0
-                                    ? '$lastSurahName • من آية ${StorageService.lastFromAyah} إلى ${StorageService.lastToAyah}'
-                                    : 'افتح سورة من المصحف للبدء',
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ElevatedButton(
-                          onPressed: _continueReading,
-                          child: const Text('متابعة'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // بطاقة التسميع + بطاقة مراجعة اليوم
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: widget.onOpenAudioRecitation,
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: AppTheme.ornateFrame(isDark: isDark),
-                            child: const Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.mic_rounded, color: AppTheme.gold),
-                                SizedBox(height: 8),
-                                Text(
-                                  'التسميع الصوتي',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'أكمل بعد القارئ',
-                                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: widget.onOpenQuizzes,
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: AppTheme.ornateFrame(isDark: isDark),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.fact_check_rounded, color: AppTheme.gold),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'مراجعة اليوم',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  StorageService.lastQuizScore,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  // 4 أدوات سريعة
-                  const Text(
-                    'أدوات سريعة',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 2.2,
-                    children: [
-                      _QuickToolCard(
-                        icon: Icons.add_circle_outline,
-                        label: 'حفظ جديد',
-                        isDark: isDark,
-                        onTap: widget.onOpenMushaf,
-                      ),
-                      _QuickToolCard(
-                        icon: Icons.history_edu_rounded,
-                        label: 'مراجعة',
-                        isDark: isDark,
-                        onTap: widget.onOpenQuizzes,
-                      ),
-                      _QuickToolCard(
-                        icon: Icons.record_voice_over_rounded,
-                        label: 'تسميع صوتي',
-                        isDark: isDark,
-                        onTap: widget.onOpenAudioRecitation,
-                      ),
-                      _QuickToolCard(
-                        icon: Icons.bar_chart_rounded,
-                        label: 'تقاريري',
-                        isDark: isDark,
-                        onTap: widget.onOpenStats,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  // حديث شريف في الأسفل
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryGreen.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppTheme.gold, width: 1.5),
-                    ),
-                    child: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.auto_awesome, color: AppTheme.gold, size: 18),
-                            SizedBox(width: 6),
-                            Text(
-                              'حديث شريف',
-                              style: TextStyle(
-                                color: AppTheme.primaryGreen,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          '«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            height: 1.7,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          'رواه البخاري',
-                          textAlign: TextAlign.left,
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          // مؤشرات حقيقية تبدأ من الصفر
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.45,
+            children: [
+              _StatTile(
+                title: 'الآيات المحفوظة',
+                value: '$memorizedCount',
+                icon: Icons.bookmark_added_rounded,
+                isDark: isDark,
               ),
-            ),
-          ],
-        ),
+              _StatTile(
+                title: 'النقاط',
+                value: '$points',
+                icon: Icons.stars_rounded,
+                isDark: isDark,
+              ),
+              _StatTile(
+                title: 'أيام المواظبة',
+                value: '$streak',
+                icon: Icons.local_fire_department_rounded,
+                isDark: isDark,
+              ),
+              _StatTile(
+                title: 'دقائق الاستماع',
+                value: '$minutes',
+                icon: Icons.headphones_rounded,
+                isDark: isDark,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // وصول سريع للأقسام
+          const Text(
+            'الوصول السريع',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _QuickActionChip(
+                label: 'المصحف',
+                icon: Icons.menu_book,
+                onTap: () => widget.onNavigateTab?.call(1),
+              ),
+              _QuickActionChip(
+                label: 'الاختبارات',
+                icon: Icons.quiz,
+                onTap: () => widget.onNavigateTab?.call(2),
+              ),
+              _QuickActionChip(
+                label: 'التسميع الصوتي',
+                icon: Icons.mic,
+                onTap: () => widget.onNavigateTab?.call(3),
+              ),
+              _QuickActionChip(
+                label: 'الإحصاءات',
+                icon: Icons.bar_chart,
+                onTap: () => widget.onNavigateTab?.call(4),
+              ),
+              _QuickActionChip(
+                label: 'الإعدادات',
+                icon: Icons.settings,
+                onTap: () => widget.onNavigateTab?.call(5),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _QuickToolCard extends StatelessWidget {
+class _StatTile extends StatelessWidget {
+  final String title;
+  final String value;
   final IconData icon;
-  final String label;
   final bool isDark;
+
+  const _StatTile({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: AppTheme.ornateFrame(isDark: isDark),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: AppTheme.gold, size: 26),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
   final VoidCallback onTap;
 
-  const _QuickToolCard({
-    required this.icon,
+  const _QuickActionChip({
     required this.label,
-    required this.isDark,
+    required this.icon,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: AppTheme.ornateFrame(isDark: isDark),
-        child: Row(
-          children: [
-            Icon(icon, color: AppTheme.gold),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ActionChip(
+      avatar: Icon(icon, size: 18, color: AppTheme.gold),
+      label: Text(label),
+      onPressed: onTap,
     );
   }
 }
