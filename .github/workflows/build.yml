@@ -38,6 +38,7 @@ jobs:
       - name: Generate open green & gold Mushaf app icon
         run: |
           mkdir -p assets/images
+          pip install --quiet Pillow
           python3 - <<'EOF'
           import math
           import os
