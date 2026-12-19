@@ -1,68 +1,61 @@
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:http/http.dart' as http;
+import '../models/surah_model.dart';
 
 class QuranService {
-  static final QuranService _instance = QuranService._internal();
-  factory QuranService() => _instance;
-  QuranService._internal();
+  static List<Surah>? _cachedSurahs;
 
-  List<dynamic>? _cachedSurahs;
-  List<dynamic>? _cachedTafsirSurahs;
-
-  // 1. تحميل سور وآيات القرآن الكريم من assets/quran.json
-  Future<List<dynamic>> loadQuranData() async {
-    if (_cachedSurahs != null) return _cachedSurahs!;
-    try {
-      final jsonString = await rootBundle.loadString('assets/quran.json');
-      final Map<String, dynamic> decoded = json.decode(jsonString);
-      _cachedSurahs = decoded['data']['surahs'] as List<dynamic>;
+  static Future<List<Surah>> loadQuran() async {
+    if (_cachedSurahs != null && _cachedSurahs!.isNotEmpty) {
       return _cachedSurahs!;
-    } catch (e) {
-      throw Exception('فشل تحميل بيانات المصحف: $e');
     }
-  }
 
-  // 2. تحميل بيانات التفسير الميسر من assets/tafsir.json
-  Future<List<dynamic>> _loadTafsirData() async {
-    if (_cachedTafsirSurahs != null) return _cachedTafsirSurahs!;
+    // 1. تحميل النص العثماني الأساسي
+    final quranString = await rootBundle.loadString('assets/quran.json');
+    final Map<String, dynamic> quranJson = json.decode(quranString);
+    final List<dynamic> rawSurahs = quranJson['data']['surahs'] as List<dynamic>;
+
+    // 2. محاولة تحميل التفسير الميسر المحلي (assets/tafsir.json) ودمجه مع الآيات
+    List<dynamic> tafsirSurahs = [];
     try {
-      final jsonString = await rootBundle.loadString('assets/tafsir.json');
-      final Map<String, dynamic> decoded = json.decode(jsonString);
-      _cachedTafsirSurahs = decoded['data']['surahs'] as List<dynamic>;
-      return _cachedTafsirSurahs!;
-    } catch (e) {
-      return [];
+      final tafsirString = await rootBundle.loadString('assets/tafsir.json');
+      final Map<String, dynamic> tafsirJson = json.decode(tafsirString);
+      tafsirSurahs = tafsirJson['data']['surahs'] as List<dynamic>;
+    } catch (_) {
+      tafsirSurahs = [];
     }
-  }
 
-  // 3. جلب التفسير الميسر لآية محددة (يعمل Offline أولاً، ثم Online كاحتياط)
-  Future<String> getAyahTafsir(int surahNumber, int ayahNumber) async {
-    try {
-      final tafsirSurahs = await _loadTafsirData();
-      if (tafsirSurahs.isNotEmpty && surahNumber >= 1 && surahNumber <= 114) {
-        final surah = tafsirSurahs[surahNumber - 1];
-        final ayahs = surah['ayahs'] as List<dynamic>;
-        if (ayahNumber >= 1 && ayahNumber <= ayahs.length) {
-          final text = ayahs[ayahNumber - 1]['text'];
-          if (text != null && text.toString().isNotEmpty) {
-            return text.toString();
+    final List<Surah> result = [];
+
+    for (int sIdx = 0; sIdx < rawSurahs.length; sIdx++) {
+      final surahMap = Map<String, dynamic>.from(rawSurahs[sIdx] as Map);
+      final rawAyahs = (surahMap['ayahs'] as List?) ?? [];
+
+      List<dynamic> tafsirAyahs = [];
+      if (sIdx < tafsirSurahs.length) {
+        final tSurah = tafsirSurahs[sIdx] as Map<String, dynamic>;
+        tafsirAyahs = (tSurah['ayahs'] as List?) ?? [];
+      }
+
+      final List<Map<String, dynamic>> mergedAyahs = [];
+      for (int aIdx = 0; aIdx < rawAyahs.length; aIdx++) {
+        final ayahMap = Map<String, dynamic>.from(rawAyahs[aIdx] as Map);
+        if (aIdx < tafsirAyahs.length) {
+          final tText = tafsirAyahs[aIdx]['text'];
+          if (tText != null && tText.toString().trim().isNotEmpty) {
+            ayahMap['tafsir'] = tText.toString().trim();
           }
         }
+        mergedAyahs.add(ayahMap);
       }
-    } catch (_) {}
 
-    // خطة احتياطية عبر الإنترنت إذا لم يتوفر الملف المحلي
-    try {
-      final url = Uri.parse(
-          'https://alquran.cloud');
-      final response = await http.get(url);
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return data['data']['text'] ?? 'لم يتم العثور على التفسير.';
-      }
-    } catch (_) {}
+      surahMap['ayahs'] = mergedAyahs;
+      result.add(Surah.fromJson(surahMap));
+    }
 
-    return 'تعذر تحميل التفسير الميسر حالياً.';
+    _cachedSurahs = result;
+    return result;
   }
+
+  static List<Surah> get surahs => _cachedSurahs ?? [];
 }
