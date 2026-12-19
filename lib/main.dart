@@ -51,7 +51,25 @@ class _HifziAppState extends State<HifziApp> {
       },
       home: _onboardingDone
           ? MainShell(onSettingsChanged: _refreshApp)
-          : OnboardingPage(onCompleted: _refreshApp),
+          : OnboardingPage(onFinished: _refreshApp),
+```[span_9](start_span)[span_9](end_span)
+
+---
+
+### 2. تصحيح `lib/pages/stats_page.dart` (الجزء المتعلق بالبيانات)
+غيّر تعريف `_week` وطريقة التحميل في `lib/pages/stats_page.dart` ليتوافق مع نوع الإرجاع الفعلي من `StorageService.getLast7DaysActivity()`[span_10](start_span)[span_10](end_span)[span_11](start_span)[span_11](end_span):
+```dart
+List> _week = [];
+
+Future<void> _load() async {
+  final data = await StorageService.getLast7DaysActivity();
+  if (!mounted) return;
+  setState(() {
+    _week = data;
+    _loading = false;
+  });
+}
+
     );
   }
 }
