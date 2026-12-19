@@ -45,9 +45,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (ok != true) return;
     await StorageService.resetProgress();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تمت إعادة ضبط التقدم')),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إعادة ضبط التقدم')));
     await _notify();
   }
   @override
@@ -56,100 +54,80 @@ class _SettingsPageState extends State<SettingsPage> {
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: 'الإعدادات',
-            subtitle: 'تخصيص المصحف والصوت والهدف اليومي',
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('الإعدادات', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('تخصيص المصحف والصوت والهدف اليومي', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(14),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: AppTheme.ornateFrame(isDark: _isDark),
+                  padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: _isDark),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SwitchListTile(
-                        title: const Text('الوضع الليلي'),
-                        subtitle: const Text('تبديل بين الورقي والزمردي الداكن'),
-                        activeThumbColor: AppTheme.gold,
-                        value: _isDark,
-                        onChanged: (v) async {
-                          setState(() => _isDark = v);
-                          await StorageService.setIsDark(v);
-                          await _notify();
-                        },
+                        title: const Text('الوضع الليلي'), subtitle: const Text('تبديل بين الورقي والزمردي الداكن'),
+                        activeThumbColor: AppTheme.gold, value: _isDark,
+                        onChanged: (v) async { setState(() => _isDark = v); await StorageService.setIsDark(v); await _notify(); },
                       ),
                       const GoldOrnamentDivider(),
                       Text('حجم خط المصحف: ${_fontSize.round()}'),
                       Slider(
-                        min: 20, max: 40, divisions: 10,
-                        activeColor: AppTheme.gold,
-                        value: _fontSize.clamp(20, 40),
+                        min: 20, max: 40, divisions: 10, activeColor: AppTheme.gold, value: _fontSize.clamp(20, 40),
                         onChanged: (v) => setState(() => _fontSize = v),
-                        onChangeEnd: (v) async {
-                          await StorageService.setFontSize(v);
-                          await _notify();
-                        },
+                        onChangeEnd: (v) async { await StorageService.setFontSize(v); await _notify(); },
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: AppTheme.ornateFrame(isDark: _isDark),
+                  padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: _isDark),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<String>(
-                        initialValue: _reciterCode,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'القارئ المفضل',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+                        initialValue: _reciterCode, isExpanded: true,
+                        decoration: InputDecoration(labelText: 'القارئ المفضل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                         items: kReciters.map((r) => DropdownMenuItem(value: r.code, child: Text('${r.name} • ${r.narration}'))).toList(),
-                        onChanged: (v) async {
-                          if (v == null) return;
-                          setState(() => _reciterCode = v);
-                          await StorageService.setReciterCode(v);
-                          await _notify();
-                        },
+                        onChanged: (v) async { if (v != null) { setState(() => _reciterCode = v); await StorageService.setReciterCode(v); await _notify(); } },
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
                         initialValue: _dailyGoal,
-                        decoration: InputDecoration(
-                          labelText: 'الهدف اليومي (آيات)',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+                        decoration: InputDecoration(labelText: 'الهدف اليومي (آيات)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                         items: [3, 5, 10, 15, 20, 30].map((g) => DropdownMenuItem(value: g, child: Text('$g آيات يومياً'))).toList(),
-                        onChanged: (v) async {
-                          if (v == null) return;
-                          setState(() => _dailyGoal = v);
-                          await StorageService.setDailyGoalAyahs(v);
-                          await _notify();
-                        },
+                        onChanged: (v) async { if (v != null) { setState(() => _dailyGoal = v); await StorageService.setDailyGoalAyahs(v); await _notify(); } },
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: AppTheme.emeraldCardDecoration,
+                  padding: const EdgeInsets.all(14), decoration: AppTheme.emeraldCardDecoration(),
                   child: Row(
                     children: [
                       const Icon(Icons.restore, color: AppTheme.lightGold),
                       const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text('إعادة ضبط سجل الحفظ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      ),
-                      ElevatedButton(
-                        onPressed: _resetData,
-                        child: const Text('ضبط'),
-                      ),
+                      const Expanded(child: Text('إعادة ضبط سجل الحفظ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                      ElevatedButton(onPressed: _resetData, child: const Text('ضبط')),
                     ],
                   ),
                 ),
