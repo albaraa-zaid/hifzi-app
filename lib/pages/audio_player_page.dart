@@ -101,11 +101,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
     }
   }
 
-  String _fmt(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
+  String _fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -114,16 +110,31 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: 'مشغل التلاوة',
-            subtitle: 'الاستماع الحقيقي: ${StorageService.listeningMinutes} دقيقة',
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('مشغل التلاوة', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('الاستماع الحقيقي: ${StorageService.listeningMinutes} دقيقة', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(14),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: AppTheme.emeraldCardDecoration,
+                  padding: const EdgeInsets.all(18), decoration: AppTheme.emeraldCardDecoration(),
                   child: Column(
                     children: [
                       const Icon(Icons.headphones_rounded, size: 46, color: AppTheme.lightGold),
@@ -139,17 +150,8 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                           final max = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
                           return Column(
                             children: [
-                              Slider(
-                                activeColor: AppTheme.lightGold,
-                                inactiveColor: Colors.white24,
-                                value: dur.inMilliseconds > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0,
-                                max: max,
-                                onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round())),
-                              ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [Text(_fmt(pos), style: const TextStyle(color: Colors.white70)), Text(_fmt(dur), style: const TextStyle(color: Colors.white70))],
-                              ),
+                              Slider(activeColor: AppTheme.lightGold, inactiveColor: Colors.white24, value: dur.inMilliseconds > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0, max: max, onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round()))),
+                              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(_fmt(pos), style: const TextStyle(color: Colors.white70)), Text(_fmt(dur), style: const TextStyle(color: Colors.white70))]),
                             ],
                           );
                         },
@@ -159,17 +161,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                         children: [
                           IconButton(icon: const Icon(Icons.skip_previous, color: Colors.white, size: 32), onPressed: () => _stepSurah(-1)),
                           const SizedBox(width: 12),
-                          CircleAvatar(
-                            radius: 30,
-                            backgroundColor: AppTheme.gold,
-                            child: StreamBuilder<PlayerState>(
-                              stream: _audio.player.playerStateStream,
-                              builder: (_, s) => IconButton(
-                                icon: Icon((s.data?.playing ?? false) ? Icons.pause : Icons.play_arrow, color: AppTheme.primaryGreen, size: 34),
-                                onPressed: _togglePlay,
-                              ),
-                            ),
-                          ),
+                          CircleAvatar(radius: 30, backgroundColor: AppTheme.gold, child: StreamBuilder<PlayerState>(stream: _audio.player.playerStateStream, builder: (_, s) => IconButton(icon: Icon((s.data?.playing ?? false) ? Icons.pause : Icons.play_arrow, color: AppTheme.primaryGreen, size: 34), onPressed: _togglePlay))),
                           const SizedBox(width: 12),
                           IconButton(icon: const Icon(Icons.skip_next, color: Colors.white, size: 32), onPressed: () => _stepSurah(1)),
                         ],
@@ -179,8 +171,7 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: AppTheme.ornateFrame(isDark: isDark),
+                  padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: isDark),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -188,45 +179,22 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
                         initialValue: _reciterCode, isExpanded: true,
                         decoration: InputDecoration(labelText: 'القارئ', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                         items: kReciters.map((r) => DropdownMenuItem(value: r.code, child: Text('${r.name} • ${r.narration}'))).toList(),
-                        onChanged: (v) async {
-                          if (v == null) return;
-                          setState(() => _reciterCode = v);
-                          await StorageService.setReciterCode(v);
-                          if (_surah != null) _checkDownload(_surah!.number);
-                          widget.onSettingsChanged?.call();
-                        },
+                        onChanged: (v) async { if (v != null) { setState(() => _reciterCode = v); await StorageService.setReciterCode(v); if (_surah != null) _checkDownload(_surah!.number); widget.onSettingsChanged?.call(); } },
                       ),
                       const SizedBox(height: 10),
                       DropdownButtonFormField<int>(
                         initialValue: _surah?.number, isExpanded: true,
                         decoration: InputDecoration(labelText: 'السورة', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                         items: _surahs.map((s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}'))).toList(),
-                        onChanged: (n) {
-                          if (n == null) return;
-                          final found = _surahs.firstWhere((item) => item.number == n);
-                          setState(() => _surah = found);
-                          _checkDownload(found.number);
-                        },
+                        onChanged: (n) { if (n != null) { final found = _surahs.firstWhere((item) => item.number == n); setState(() => _surah = found); _checkDownload(found.number); } },
                       ),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8, runSpacing: 8,
                         children: [
                           FilterChip(label: const Text('تكرار السورة'), selected: _loopSurah, onSelected: (v) => setState(() => _loopSurah = v)),
-                          DropdownButton<double>(
-                            value: _speed,
-                            items: const [0.75, 1.0, 1.25, 1.5].map((x) => DropdownMenuItem(value: x, child: Text('السرعة ${x}x'))).toList(),
-                            onChanged: (v) {
-                              if (v == null) return;
-                              setState(() => _speed = v);
-                              _audio.player.setSpeed(v);
-                            },
-                          ),
-                          ElevatedButton.icon(
-                            onPressed: _downloading ? null : _download,
-                            icon: Icon(_downloaded ? Icons.offline_pin : Icons.download),
-                            label: Text(_downloaded ? 'محمّلة' : 'تحميل'),
-                          ),
+                          DropdownButton<double>(value: _speed, items: const [0.75, 1.0, 1.25, 1.5].map((x) => DropdownMenuItem(value: x, child: Text('السرعة ${x}x'))).toList(), onChanged: (v) { if (v != null) { setState(() => _speed = v); _audio.player.setSpeed(v); } }),
+                          ElevatedButton.icon(onPressed: _downloading ? null : _download, icon: Icon(_downloaded ? Icons.offline_pin : Icons.download), label: Text(_downloaded ? 'محمّلة' : 'تحميل')),
                         ],
                       ),
                     ],
