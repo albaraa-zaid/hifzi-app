@@ -22,7 +22,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _isDark = StorageService.isDark;
     _fontSize = StorageService.fontSize;
     _reciterCode = StorageService.reciterCode;
-    _dailyGoal = StorageService.dailyGoalAyahs;
+    _dailyGoal = StorageService.dailyGoal;
   }
 
   Future<void> _notify() async {
@@ -43,11 +43,12 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (ok != true) return;
-    await StorageService.resetProgress();
+    await StorageService.resetAllData();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إعادة ضبط التقدم')));
     await _notify();
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -104,17 +105,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       DropdownButtonFormField<String>(
-                        initialValue: _reciterCode, isExpanded: true,
+                        value: _reciterCode, isExpanded: true,
                         decoration: InputDecoration(labelText: 'القارئ المفضل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                         items: kReciters.map((r) => DropdownMenuItem(value: r.code, child: Text('${r.name} • ${r.narration}'))).toList(),
                         onChanged: (v) async { if (v != null) { setState(() => _reciterCode = v); await StorageService.setReciterCode(v); await _notify(); } },
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
-                        initialValue: _dailyGoal,
+                        value: _dailyGoal,
                         decoration: InputDecoration(labelText: 'الهدف اليومي (آيات)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                         items: [3, 5, 10, 15, 20, 30].map((g) => DropdownMenuItem(value: g, child: Text('$g آيات يومياً'))).toList(),
-                        onChanged: (v) async { if (v != null) { setState(() => _dailyGoal = v); await StorageService.setDailyGoalAyahs(v); await _notify(); } },
+                        onChanged: (v) async { if (v != null) { setState(() => _dailyGoal = v); await StorageService.setDailyGoal(v); await _notify(); } },
                       ),
                     ],
                   ),
