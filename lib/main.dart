@@ -71,8 +71,18 @@ class _MainShellState extends State<MainShell> {
     setState(() => _currentIndex = index.clamp(0, 5));
   }
 
+  // تحويل الفهرس الداخلي (0..5) إلى فهرس شريط التنقل السفلي الأنيق (0..3)
+  int get _navBarIndex {
+    if (_currentIndex == 0) return 0; // الرئيسية
+    if (_currentIndex == 1) return 1; // المصحف
+    if (_currentIndex == 4) return 2; // الإحصاءات
+    if (_currentIndex == 5) return 3; // الإعدادات
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final pages = [
       HomePage(
         onNavigateTab: _openTab,
@@ -94,17 +104,54 @@ class _MainShellState extends State<MainShell> {
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: _openTab,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.menu_book_rounded), label: 'المصحف'),
-          NavigationDestination(icon: Icon(Icons.quiz_rounded), label: 'الاختبارات'),
-          NavigationDestination(icon: Icon(Icons.mic_rounded), label: 'التسميع'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_rounded), label: 'الإحصاءات'),
-          NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'الإعدادات'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: AppTheme.gold.withValues(alpha: 0.35),
+              width: 1,
+            ),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
+        child: NavigationBar(
+          height: 68,
+          selectedIndex: _navBarIndex,
+          onDestinationSelected: (navIndex) {
+            if (navIndex == 0) _openTab(0); // الرئيسية
+            if (navIndex == 1) _openTab(1); // المصحف
+            if (navIndex == 2) _openTab(4); // الإحصاءات
+            if (navIndex == 3) _openTab(5); // الإعدادات
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded, color: AppTheme.primaryGreen),
+              label: 'الرئيسية',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book_rounded, color: AppTheme.primaryGreen),
+              label: 'المصحف',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.primaryGreen),
+              label: 'الإحصاءات',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings_rounded, color: AppTheme.primaryGreen),
+              label: 'الإعدادات',
+            ),
+          ],
+        ),
       ),
     );
   }
