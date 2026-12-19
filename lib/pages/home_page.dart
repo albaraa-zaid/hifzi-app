@@ -81,7 +81,6 @@ class _HomePageState extends State<HomePage> {
     final currentAyah = StorageService.toAyah > 0 ? StorageService.toAyah : 1;
     final surahProgress = (currentAyah / totalAyahsInSurah).clamp(0.0, 1.0);
 
-    // نسبة هدف اليوم (مثلاً 10 آيات يومياً كهدف افتراضي)
     const dailyGoalTarget = 10;
     final dailyProgress = ((memorizedCount % dailyGoalTarget == 0 && memorizedCount > 0)
             ? 1.0
@@ -94,7 +93,6 @@ class _HomePageState extends State<HomePage> {
         padding: const EdgeInsets.only(bottom: 24),
         child: Column(
           children: [
-            // 1. الهيدر المنحني المزخرف + البطاقة المتداخلة
             Stack(
               clipBehavior: Clip.none,
               children: [
@@ -107,7 +105,6 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         Row(
                           children: [
-                            // أيقونة الشعار المصغرة
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
@@ -146,7 +143,6 @@ class _HomePageState extends State<HomePage> {
                                 ],
                               ),
                             ),
-                            // شارة أيام المواظبة
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -179,7 +175,6 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            // زر الوضع الليلي
                             IconButton(
                               icon: Icon(
                                 isDark ? Icons.light_mode : Icons.dark_mode,
@@ -196,8 +191,6 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-
-                // بطاقة هدف اليوم المتداخلة مع أسفل الهيدر
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 125, 16, 0),
                   child: Container(
@@ -205,7 +198,6 @@ class _HomePageState extends State<HomePage> {
                     decoration: AppTheme.ornateFrame(isDark: isDark),
                     child: Row(
                       children: [
-                        // مؤشر التقدم الدائري الذهبي
                         SizedBox(
                           width: 74,
                           height: 74,
@@ -307,10 +299,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
             ),
-
             const SizedBox(height: 16),
-
-            // 2. البطاقة الخضراء الداكنة: متابعة الحفظ
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: InkWell(
@@ -389,10 +378,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-
             const SizedBox(height: 16),
-
-            // 3. بطاقتا المراجعة والتسميع المتجاورتان
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -419,10 +405,7 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
-
             const SizedBox(height: 18),
-
-            // 4. الأدوات السريعة الدائرية
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
@@ -465,10 +448,120 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
-
             const SizedBox(height: 18),
-
-            // 5. بطاقة الحديث الشريف التحفيزية في الأسفل
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: AppTheme.ornateFrame(isDark: isDark),
+                child: const Column(
+                  children: [
+                    Text(
+                      '«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.gold,
+                      ),
+                    ),
+                    GoldOrnamentDivider(),
+                    Text(
+                      'رواه البخاري • واظب على وردك اليومي ولو بآيات قليلة.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureActionCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _FeatureActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: AppTheme.ornateFrame(isDark: isDark),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppTheme.gold, size: 28),
+            const SizedBox(height: 10),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleToolItem extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _CircleToolItem({
+    required this.label,
+    required this.icon,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(32),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDark
+                  ? AppTheme.primaryGreen.withValues(alpha: 0.45)
+                  : AppTheme.primaryGreen.withValues(alpha: 0.10),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.65)),
+            ),
+            child: Icon(icon, color: isDark ? AppTheme.lightGold : AppTheme.primaryGreen),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
