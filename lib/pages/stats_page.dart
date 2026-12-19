@@ -22,13 +22,17 @@ class _StatsPageState extends State<StatsPage> {
   Future<void> _load() async {
     final data = await StorageService.getLast7DaysActivity();
     if (!mounted) return;
-    setState(() { _week = data; _loading = false; });
+    setState(() {
+      _week = data;
+      _loading = false;
+    });
   }
 
   Widget _statCard(String label, String value, IconData icon, {bool dark = false}) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: dark ? AppTheme.emeraldCardDecoration : AppTheme.ornateFrame(isDark: false),
+      decoration:
+          dark ? AppTheme.emeraldCardDecoration() : AppTheme.ornateFrame(isDark: false),
       child: Column(
         children: [
           Icon(icon, color: dark ? AppTheme.lightGold : AppTheme.gold, size: 26),
@@ -36,11 +40,15 @@ class _StatsPageState extends State<StatsPage> {
           Text(
             value,
             style: TextStyle(
-              fontSize: 22, fontWeight: FontWeight.bold,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
               color: dark ? Colors.white : AppTheme.primaryGreen,
             ),
           ),
-          Text(label, style: TextStyle(fontSize: 12, color: dark ? Colors.white70 : Colors.grey)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, color: dark ? Colors.white70 : Colors.grey),
+          ),
         ],
       ),
     );
@@ -57,8 +65,28 @@ class _StatsPageState extends State<StatsPage> {
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: 'الإحصائيات والإنجاز',
-            subtitle: 'تتبع حقيقي لحفظك واستماعك واختباراتك',
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('الإحصائيات والإنجاز', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('تتبع حقيقي لحفظك واستماعك واختباراتك', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: _loading
@@ -69,8 +97,7 @@ class _StatsPageState extends State<StatsPage> {
                       padding: const EdgeInsets.all(14),
                       children: [
                         GridView.count(
-                          crossAxisCount: 2, shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                           mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.25,
                           children: [
                             _statCard('الآيات المحفوظة', '$memCount', Icons.verified, dark: true),
@@ -81,18 +108,14 @@ class _StatsPageState extends State<StatsPage> {
                         ),
                         const SizedBox(height: 14),
                         Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: AppTheme.ornateFrame(isDark: isDark),
+                          padding: const EdgeInsets.all(16), decoration: AppTheme.ornateFrame(isDark: isDark),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               const Text('نشاط آخر 7 أيام', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                               const GoldOrnamentDivider(),
                               if (entries.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 20),
-                                  child: Text('لا يوجد نشاط مسجّل بعد.', textAlign: TextAlign.center),
-                                )
+                                const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Text('لا يوجد نشاط مسجّل بعد.', textAlign: TextAlign.center))
                               else
                                 SizedBox(
                                   height: 150,
@@ -108,14 +131,7 @@ class _StatsPageState extends State<StatsPage> {
                                             children: [
                                               Text('${e.value}', style: const TextStyle(fontSize: 11)),
                                               const SizedBox(height: 4),
-                                              Container(
-                                                height: 95 * ratio,
-                                                decoration: BoxDecoration(
-                                                  color: AppTheme.primaryGreen,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(color: AppTheme.gold),
-                                                ),
-                                              ),
+                                              Container(height: 95 * ratio, decoration: BoxDecoration(color: AppTheme.primaryGreen, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.gold))),
                                               const SizedBox(height: 6),
                                               Text(e.key.substring(5), style: const TextStyle(fontSize: 10)),
                                             ],
@@ -126,11 +142,7 @@ class _StatsPageState extends State<StatsPage> {
                                   ),
                                 ),
                               const SizedBox(height: 10),
-                              Text(
-                                'أيام المواظبة: ${StorageService.streakDays} • دقائق الاستماع: ${StorageService.listeningMinutes}',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 12, color: Colors.grey),
-                              ),
+                              Text('أيام المواظبة: ${StorageService.streakDays} • دقائق الاستماع: ${StorageService.listeningMinutes}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.grey)),
                             ],
                           ),
                         ),
