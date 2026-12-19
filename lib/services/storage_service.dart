@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 class StorageService {
   static late SharedPreferences _prefs;
 
-  // المفاتيح الأساسية
   static const _kOnboardingDone = 'onboarding_done';
   static const _kIsDark = 'is_dark';
   static const _kFontSize = 'font_size';
@@ -12,11 +11,9 @@ class StorageService {
   static const _kRemindersEnabled = 'reminders_enabled';
   static const _kReminderTime = 'reminder_time';
 
-  // بيانات المستخدم والهدف
   static const _kUserName = 'user_name';
   static const _kDailyGoal = 'daily_goal';
 
-  // التقدم الحقيقي (يبدأ دائماً من الصفر)
   static const _kMemorizedAyahs = 'memorized_ayahs';
   static const _kFavorites = 'favorites';
   static const _kNotes = 'notes';
@@ -43,10 +40,14 @@ class StorageService {
     return '$y-$m-$d';
   }
 
-  static Future<void> _recordActivity({int pointsDelta = 0, int minutesDelta = 0}) async {
+  static Future<void> _recordActivity({
+    int pointsDelta = 0,
+    int minutesDelta = 0,
+    int quizDelta = 0,
+    int ayahsDelta = 0,
+  }) async {
     final today = _dayKey(DateTime.now());
 
-    // تحديث أيام المواظبة (streak)
     final lastDay = _prefs.getString(_kLastActiveDay);
     if (lastDay != today) {
       final yesterday = _dayKey(DateTime.now().subtract(const Duration(days: 1)));
@@ -56,12 +57,10 @@ class StorageService {
       await _prefs.setString(_kLastActiveDay, today);
     }
 
-    // تسجيل اليوم ضمن الأيام النشطة
     final activeDays = _prefs.getStringList(_kActiveDays)?.toSet() ?? <String>{};
     activeDays.add(today);
     await _prefs.setStringList(_kActiveDays, activeDays.toList());
 
-    // تحديث سجل النشاط اليومي لآخر 7 أيام
     final rawMap = _prefs.getString(_kDailyActivity);
     Map<String, dynamic> activityMap = {};
     if (rawMap != null && rawMap.isNotEmpty) {
@@ -77,21 +76,38 @@ class StorageService {
 
     final existing = activityMap[today] is Map
         ? Map<String, dynamic>.from(activityMap[today] as Map)
-        : <String, dynamic>{'points': 0, 'minutes': 0, 'actions': 0};
+        : <String, dynamic>{
+            'points': 0,
+            'minutes': 0,
+            'quiz': 0,
+            'ayahs': 0,
+            'actions': 0,
+          };
 
     existing['points'] = ((existing['points'] as int?) ?? 0) + pointsDelta;
     existing['minutes'] = ((existing['minutes'] as int?) ?? 0) + minutesDelta;
+    existing['quiz'] = ((existing['quiz'] as int?) ?? 0) + quizDelta;
+    existing['ayahs'] = ((existing['ayahs'] as int?) ?? 0) + ayahsDelta;
     existing['actions'] = ((existing['actions'] as int?) ?? 0) + 1;
     activityMap[today] = existing;
 
     await _prefs.setString(_kDailyActivity, jsonEncode(activityMap));
   }
 
-  static Future<void> recordTodayActivity({int pointsDelta = 0, int minutesDelta = 0}) async {
-    await _recordActivity(pointsDelta: pointsDelta, minutesDelta: minutesDelta);
+  static Future<void> recordTodayActivity({
+    int pointsDelta = 0,
+    int minutesDelta = 0,
+    int quizDelta = 0,
+    int ayahsDelta = 0,
+  }) async {
+    await _recordActivity(
+      pointsDelta: pointsDelta,
+      minutesDelta: minutesDelta,
+      quizDelta: quizDelta,
+      ayahsDelta: ayahsDelta,
+    );
   }
 
-  // الإعدادات العامة
   static bool get onboardingDone => _prefs.getBool(_kOnboardingDone) ?? false;
   static Future<void> setOnboardingDone(bool v) => _prefs.setBool(_kOnboardingDone, v);
 
@@ -110,14 +126,12 @@ class StorageService {
   static String get reminderTime => _prefs.getString(_kReminderTime) ?? '20:00';
   static Future<void> setReminderTime(String v) => _prefs.setString(_kReminderTime, v);
 
-  // اسم المستخدم والهدف اليومي
   static String get userName => _prefs.getString(_kUserName) ?? '';
   static Future<void> setUserName(String v) => _prefs.setString(_kUserName, v.trim());
 
   static int get dailyGoal => _prefs.getInt(_kDailyGoal) ?? 5;
   static Future<void> setDailyGoal(int v) => _prefs.setInt(_kDailyGoal, v.clamp(1, 200));
 
-  // الآيات المحفوظة
   static List<String> get memorizedAyahs => _prefs.getStringList(_kMemorizedAyahs) ?? const [];
   static bool isMemorized(int surah, int ayah) => memorizedAyahs.contains('$surah:$ayah');
 
@@ -128,13 +142,13 @@ class StorageService {
     if (adding) {
       items.add(key);
       await addPoints(10);
+      await _recordActivity(ayahsDelta: 1);
     } else {
       items.remove(key);
     }
     await _prefs.setStringList(_kMemorizedAyahs, items.toList());
   }
 
-  // المفضلة (تقبل بارامتر واحد فقط: key بصيغة "surah:ayah")
   static List<String> get favorites => _prefs.getStringList(_kFavorites) ?? const [];
   static bool isFavorite(int surah, int ayah) => favorites.contains('$surah:$ayah');
 
@@ -148,7 +162,6 @@ class StorageService {
     await _prefs.setStringList(_kFavorites, items.toList());
   }
 
-  // الملاحظات
   static Map<String, String> get _notesMap {
     final raw = _prefs.getString(_kNotes);
     if (raw == null || raw.isEmpty) return {};
@@ -174,7 +187,6 @@ class StorageService {
     await _prefs.setString(_kNotes, jsonEncode(map));
   }
 
-  // السور المفتوحة
   static List<int> get openedSurahs {
     final raw = _prefs.getStringList(_kOpenedSurahs) ?? const [];
     return raw.map((e) => int.tryParse(e) ?? 0).where((n) => n > 0).toList();
@@ -189,7 +201,6 @@ class StorageService {
     await _recordActivity();
   }
 
-  // النقاط والمواظبة والاستماع
   static int get points => _prefs.getInt(_kPoints) ?? 0;
 
   static Future<void> setPoints(int value) async {
@@ -219,27 +230,26 @@ class StorageService {
     await _recordActivity(minutesDelta: mins);
   }
 
-  // آخر نتيجة اختبار
   static int get lastQuizScore => _prefs.getInt(_kLastQuizScore) ?? 0;
   static Future<void> setLastQuizScore(int score) async {
     final safe = score < 0 ? 0 : score;
     await _prefs.setInt(_kLastQuizScore, safe);
+    await _recordActivity(quizDelta: safe);
   }
 
-  // آخر موضع قراءة ونطاق القراءة
   static int get lastSurah => _prefs.getInt(_kLastSurah) ?? 0;
   static int get fromAyah => _prefs.getInt(_kFromAyah) ?? 1;
   static int get toAyah => _prefs.getInt(_kToAyah) ?? 1;
 
   static Future<void> setReadingRange({
-    required int surah,
+    required int surahNumber,
     required int fromAyah,
     required int toAyah,
   }) async {
-    await _prefs.setInt(_kLastSurah, surah);
+    await _prefs.setInt(_kLastSurah, surahNumber);
     await _prefs.setInt(_kFromAyah, fromAyah);
     await _prefs.setInt(_kToAyah, toAyah);
-    await markSurahOpened(surah);
+    await markSurahOpened(surahNumber);
   }
 
   static Future<void> setLastPosition({
@@ -247,10 +257,9 @@ class StorageService {
     required int fromAyah,
     required int toAyah,
   }) async {
-    await setReadingRange(surah: surah, fromAyah: fromAyah, toAyah: toAyah);
+    await setReadingRange(surahNumber: surah, fromAyah: fromAyah, toAyah: toAyah);
   }
 
-  // نشاط آخر 7 أيام (مرتب من الأقدم إلى الأحدث)
   static List> getLast7DaysActivity() {
     Map<String, dynamic> activityMap = {};
     final raw = _prefs.getString(_kDailyActivity);
@@ -264,7 +273,7 @@ class StorageService {
     }
 
     final now = DateTime.now();
-    final result = >[];
+    final values = >[];
     for (int i = 6; i >= 0; i--) {
       final date = now.subtract(Duration(days: i));
       final key = _dayKey(date);
@@ -272,18 +281,19 @@ class StorageService {
           ? Map<String, dynamic>.from(activityMap[key] as Map)
           : const <String, dynamic>{};
 
-      result.add({
+      values.add({
         'date': key,
         'day': date.day,
         'points': (entry['points'] as int?) ?? 0,
         'minutes': (entry['minutes'] as int?) ?? 0,
+        'quiz': (entry['quiz'] as int?) ?? 0,
+        'ayahs': (entry['ayahs'] as int?) ?? 0,
         'actions': (entry['actions'] as int?) ?? 0,
       });
     }
-    return result;
+    return values;
   }
 
-  // مسح جميع البيانات وإعادة التعيين للصفر
   static Future<void> resetAllData() async {
     final keepOnboarding = onboardingDone;
     final keepDark = isDark;
