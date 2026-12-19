@@ -260,7 +260,7 @@ class StorageService {
     await setReadingRange(surahNumber: surah, fromAyah: fromAyah, toAyah: toAyah);
   }
 
-  static List> getLast7DaysActivity() {
+ static List<Map<String, dynamic>> getLast7DaysActivity() {
     Map<String, dynamic> activityMap = {};
     final raw = _prefs.getString(_kDailyActivity);
     if (raw != null && raw.isNotEmpty) {
@@ -273,7 +273,7 @@ class StorageService {
     }
 
     final now = DateTime.now();
-    final values = >[];
+    final values = <Map<String, dynamic>>[];
     for (int i = 6; i >= 0; i--) {
       final date = now.subtract(Duration(days: i));
       final key = _dayKey(date);
