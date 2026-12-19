@@ -14,13 +14,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final PageController _controller = PageController();
   int _page = 0;
   late String _reciterCode;
-  int _dailyGoal = 10;
+  late int _dailyGoal;
 
   @override
   void initState() {
     super.initState();
     _reciterCode = StorageService.reciterCode;
-    _dailyGoal = StorageService.dailyGoalAyahs;
+    _dailyGoal = StorageService.dailyGoal;
   }
 
   @override
@@ -31,10 +31,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _complete() async {
     await StorageService.setReciterCode(_reciterCode);
-    await StorageService.setDailyGoalAyahs(_dailyGoal);
+    await StorageService.setDailyGoal(_dailyGoal);
     await StorageService.setOnboardingDone(true);
     widget.onFinished();
   }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -48,7 +49,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 children: [
                   const Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('حفظي • Hifzi', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
                         Text('رفيقك اليومي للحفظ والمراجعة والتدبر', style: TextStyle(color: Colors.white70, fontSize: 12)),
@@ -62,14 +64,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
           Expanded(
             child: PageView(
-              controller: _controller, onPageChanged: (i) => setState(() => _page = i),
+              controller: _controller,
+              onPageChanged: (i) => setState(() => _page = i),
               children: [
                 _slide(isDark: isDark, icon: Icons.auto_stories, title: 'مصحف متصل بإطار ذهبي', body: 'اقرأ السور في صفحة متصلة، واستمع للتلاوة، وراجع التفسير الميسر والترجمة دون تشتيت.', dark: true),
                 _slide(
                   isDark: isDark, icon: Icons.repeat_rounded, title: 'تكرار ذكي واختبارات حقيقية',
                   body: 'اضبط دورات التكرار وسرعة القراءة، واختبر حفظك مع تتبع حقيقي يبدأ من الصفر.',
                   child: DropdownButtonFormField<int>(
-                    initialValue: _dailyGoal,
+                    value: _dailyGoal,
                     decoration: InputDecoration(labelText: 'الهدف اليومي (آيات)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                     items: [3, 5, 10, 15, 20, 30].map((g) => DropdownMenuItem(value: g, child: Text('$g آيات يومياً'))).toList(),
                     onChanged: (v) { if (v != null) setState(() => _dailyGoal = v); },
@@ -79,7 +82,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   isDark: isDark, icon: Icons.headphones_rounded, title: 'اختر قارئك المفضل',
                   body: 'يمكنك تحميل السور للاستماع دون اتصال أو تغيير القارئ في أي وقت من الإعدادات.',
                   child: DropdownButtonFormField<String>(
-                    initialValue: _reciterCode, isExpanded: true,
+                    value: _reciterCode, isExpanded: true,
                     decoration: InputDecoration(labelText: 'القارئ', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                     items: kReciters.map((r) => DropdownMenuItem(value: r.code, child: Text('${r.name} • ${r.narration}'))).toList(),
                     onChanged: (v) { if (v != null) setState(() => _reciterCode = v); },
