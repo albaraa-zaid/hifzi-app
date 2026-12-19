@@ -51,11 +51,7 @@ class _SurahViewPageState extends State<SurahViewPage> {
     try {
       await _audio.downloadSurah(_reciter.code, widget.surah.number);
       if (!mounted) return;
-      setState(() {
-        _isDownloading = false;
-        _isDownloaded = true;
-        _downloadStatus = 'متاح دون اتصال';
-      });
+      setState(() { _isDownloading = false; _isDownloaded = true; _downloadStatus = 'متاح دون اتصال'; });
     } catch (e) {
       if (!mounted) return;
       setState(() { _isDownloading = false; _downloadStatus = 'تعذر التحميل: $e'; });
@@ -75,26 +71,18 @@ class _SurahViewPageState extends State<SurahViewPage> {
       final loops = _repeatAyah ? _repeatCount : 1;
       for (int i = 0; i < loops; i++) {
         await _audio.playSurah(
-          reciterCode: _reciter.code,
-          surahNumber: widget.surah.number,
-          speed: _speed,
-          loopSurah: _repeatSurah,
+          reciterCode: _reciter.code, surahNumber: widget.surah.number,
+          speed: _speed, loopSurah: _repeatSurah,
         );
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر التشغيل: $e')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
     }
     if (mounted) setState(() {});
   }
 
-  String _fmt(Duration d) {
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
+  String _fmt(Duration d) => '${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -105,35 +93,36 @@ class _SurahViewPageState extends State<SurahViewPage> {
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: widget.surah.name,
-            subtitle: '${widget.surah.ayahs.length} آية • ${_reciter.name}',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.repeat, color: AppTheme.lightGold),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => RepeatPracticePage(
-                        surah: widget.surah,
-                        initialIndex: sel == null
-                            ? 0
-                            : widget.surah.ayahs
-                                .indexWhere((a) => a.number == sel.number)
-                                .clamp(0, widget.surah.ayahs.length - 1),
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(widget.surah.name, style: const TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('${widget.surah.ayahs.length} آية • ${_reciter.name}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
                     ),
                   ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    _hideAyahsForTest ? Icons.visibility_off : Icons.visibility,
-                    color: AppTheme.lightGold,
+                  IconButton(
+                    icon: const Icon(Icons.repeat, color: AppTheme.lightGold),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RepeatPracticePage(
+                      surah: widget.surah,
+                      initialIndex: sel == null ? 0 : widget.surah.ayahs.indexWhere((a) => a.number == sel.number).clamp(0, widget.surah.ayahs.length - 1),
+                    ))),
                   ),
-                  onPressed: () => setState(() => _hideAyahsForTest = !_hideAyahsForTest),
-                ),
-              ],
+                  IconButton(
+                    icon: Icon(_hideAyahsForTest ? Icons.visibility_off : Icons.visibility, color: AppTheme.lightGold),
+                    onPressed: () => setState(() => _hideAyahsForTest = !_hideAyahsForTest),
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -141,8 +130,7 @@ class _SurahViewPageState extends State<SurahViewPage> {
               padding: const EdgeInsets.all(14),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: AppTheme.ornateFrame(isDark: isDark),
+                  padding: const EdgeInsets.all(12), decoration: AppTheme.ornateFrame(isDark: isDark),
                   child: Column(
                     children: [
                       Row(
@@ -152,10 +140,7 @@ class _SurahViewPageState extends State<SurahViewPage> {
                             child: IconButton(
                               icon: StreamBuilder<PlayerState>(
                                 stream: _audio.player.playerStateStream,
-                                builder: (_, s) => Icon(
-                                  (s.data?.playing ?? false) ? Icons.pause : Icons.play_arrow,
-                                  color: AppTheme.lightGold,
-                                ),
+                                builder: (_, s) => Icon((s.data?.playing ?? false) ? Icons.pause : Icons.play_arrow, color: AppTheme.lightGold),
                               ),
                               onPressed: () => _playAudio(),
                             ),
@@ -176,10 +161,7 @@ class _SurahViewPageState extends State<SurahViewPage> {
                                       max: max,
                                       onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round())),
                                     ),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [Text(_fmt(pos)), Text(_fmt(dur))],
-                                    ),
+                                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(_fmt(pos)), Text(_fmt(dur))]),
                                   ],
                                 );
                               },
@@ -192,41 +174,19 @@ class _SurahViewPageState extends State<SurahViewPage> {
                           ),
                         ],
                       ),
-                      if (_downloadStatus.isNotEmpty)
-                        Text(_downloadStatus, style: const TextStyle(fontSize: 11, color: AppTheme.gold)),
+                      if (_downloadStatus.isNotEmpty) Text(_downloadStatus, style: const TextStyle(fontSize: 11, color: AppTheme.gold)),
                       const GoldOrnamentDivider(),
                       Wrap(
                         spacing: 6,
                         children: [
                           for (final n in [1, 3, 5, 10])
-                            ChoiceChip(
-                              label: Text('${n}x'),
-                              selected: _repeatCount == n,
-                              selectedColor: AppTheme.gold,
-                              onSelected: (_) => setState(() => _repeatCount = n),
-                            ),
-                          FilterChip(
-                            label: const Text('آية'),
-                            selected: _repeatAyah,
-                            onSelected: (v) => setState(() => _repeatAyah = v),
-                          ),
-                          FilterChip(
-                            label: const Text('سورة'),
-                            selected: _repeatSurah,
-                            onSelected: (v) => setState(() => _repeatSurah = v),
-                          ),
+                            ChoiceChip(label: Text('${n}x'), selected: _repeatCount == n, selectedColor: AppTheme.gold, onSelected: (_) => setState(() => _repeatCount = n)),
+                          FilterChip(label: const Text('آية'), selected: _repeatAyah, onSelected: (v) => setState(() => _repeatAyah = v)),
+                          FilterChip(label: const Text('سورة'), selected: _repeatSurah, onSelected: (v) => setState(() => _repeatSurah = v)),
                           DropdownButton<double>(
                             value: _speed,
-                            items: const [
-                              DropdownMenuItem(value: 0.75, child: Text('0.75x')),
-                              DropdownMenuItem(value: 1.0, child: Text('1.0x')),
-                              DropdownMenuItem(value: 1.25, child: Text('1.25x')),
-                            ],
-                            onChanged: (v) {
-                              if (v == null) return;
-                              setState(() => _speed = v);
-                              _audio.player.setSpeed(v);
-                            },
+                            items: const [0.75, 1.0, 1.25].map((x) => DropdownMenuItem(value: x, child: Text('${x}x'))).toList(),
+                            onChanged: (v) { if (v != null) { setState(() => _speed = v); _audio.player.setSpeed(v); } },
                           ),
                         ],
                       ),
@@ -236,26 +196,18 @@ class _SurahViewPageState extends State<SurahViewPage> {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: AppTheme.ornateFrame(isDark: isDark).copyWith(
-                    border: Border.all(color: AppTheme.gold, width: 1.6),
-                  ),
+                  decoration: AppTheme.ornateFrame(isDark: isDark).copyWith(border: Border.all(color: AppTheme.gold, width: 1.6)),
                   child: RichText(
                     textAlign: TextAlign.justify,
                     text: TextSpan(
-                      style: TextStyle(
-                        fontSize: StorageService.fontSize,
-                        height: 2.0,
-                        color: isDark ? Colors.white : const Color(0xFF16241E),
-                      ),
+                      style: TextStyle(fontSize: StorageService.fontSize, height: 2.0, color: isDark ? Colors.white : const Color(0xFF16241E)),
                       children: widget.surah.ayahs.map((ayah) {
                         final isSel = sel?.number == ayah.number;
                         final isMem = memorized.contains('${widget.surah.number}:${ayah.number}');
                         return TextSpan(
                           text: _hideAyahsForTest ? '••••• ﴿${ayah.number}﴾ ' : '${ayah.text} ﴿${ayah.number}﴾ ',
                           style: TextStyle(
-                            backgroundColor: isSel
-                                ? AppTheme.gold.withValues(alpha: 0.25)
-                                : (isMem ? AppTheme.primaryGreen.withValues(alpha: 0.14) : null),
+                            backgroundColor: isSel ? AppTheme.gold.withValues(alpha: 0.25) : (isMem ? AppTheme.primaryGreen.withValues(alpha: 0.14) : null),
                             color: isSel ? AppTheme.primaryGreen : null,
                             fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                           ),
@@ -266,55 +218,33 @@ class _SurahViewPageState extends State<SurahViewPage> {
                 ),
                 const SizedBox(height: 10),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: widget.surah.ayahs.map((ayah) {
-                    return ChoiceChip(
-                      label: Text('${ayah.number}'),
-                      selected: sel?.number == ayah.number,
-                      selectedColor: AppTheme.gold,
-                      onSelected: (_) => setState(() { _selectedAyah = ayah; _showAyahBar = true; }),
-                    );
-                  }).toList(),
+                  spacing: 6, runSpacing: 6,
+                  children: widget.surah.ayahs.map((ayah) => ChoiceChip(
+                    label: Text('${ayah.number}'), selected: sel?.number == ayah.number, selectedColor: AppTheme.gold,
+                    onSelected: (_) => setState(() { _selectedAyah = ayah; _showAyahBar = true; }),
+                  )).toList(),
                 ),
               ],
             ),
           ),
           if (_showAyahBar && sel != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: AppTheme.emeraldCardDecoration,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: AppTheme.emeraldCardDecoration(),
               child: SafeArea(
                 top: false,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
+                    TextButton.icon(onPressed: () => _playAudio(ayahNumber: sel.number), icon: const Icon(Icons.play_arrow, color: AppTheme.lightGold), label: Text('تلاوة ${sel.number}', style: const TextStyle(color: Colors.white))),
                     TextButton.icon(
-                      onPressed: () => _playAudio(ayahNumber: sel.number),
-                      icon: const Icon(Icons.play_arrow, color: AppTheme.lightGold),
-                      label: Text('تلاوة ${sel.number}', style: const TextStyle(color: Colors.white)),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => TafsirTranslationPage(
-                            surah: widget.surah,
-                            initialAyah: sel,
-                            onSettingsChanged: widget.onSettingsChanged,
-                          ),
-                        ),
-                      ),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TafsirTranslationPage(surah: widget.surah, initialAyah: sel, onSettingsChanged: widget.onSettingsChanged))),
                       icon: const Icon(Icons.menu_book, color: AppTheme.lightGold),
-                      label: const Text('التفسير', style: const TextStyle(color: Colors.white)),
+                      label: const Text('التفسير', style: TextStyle(color: Colors.white)),
                     ),
                     TextButton.icon(
-                      onPressed: () async {
-                        await StorageService.toggleMemorized(widget.surah.number, sel.number);
-                        if (mounted) setState(() {});
-                      },
+                      onPressed: () async { await StorageService.toggleMemorized(widget.surah.number, sel.number); if (mounted) setState(() {}); },
                       icon: const Icon(Icons.bookmark_add, color: AppTheme.lightGold),
-                      label: const Text('حفظ', style: TextStyle(color: Colors.white)),
+                      label: const Text('حفظ', style: const TextStyle(color: Colors.white)),
                     ),
                   ],
                 ),
