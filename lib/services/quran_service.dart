@@ -1,41 +1,76 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import '../models/surah_model.dart';
+import 'package:http/http.dart' as http;
+import 'package:just_audio/just_audio.dart';
 
 class QuranService {
-  static List<Surah>? _cache;
-  static String? lastError;
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
-  static Future<List<Surah>> loadQuran() async {
-    if (_cache != null && _cache!.isNotEmpty) {
-      return _cache!;
-    }
+  // قائمة القراء المعتمدين بروابط EveryAyah المستقرة
+  static const Map<String, String> reciters = {
+    'مشاري العفاسي': 'Alafasy_128kbps',
+    'عبد الباسط عبد الصمد': 'Abdul_Basit_Murattal_192kbps',
+    'ماهر المعيقلي': 'MaherAlMuaiqly128kbps',
+    'سعد الغامدي': 'Ghamadi_40kbps',
+    'محمود خليل الحصري': 'Husary_128kbps',
+  };
 
+  AudioPlayer get player => _audioPlayer;
+
+  // توليد رابط الصوت الصحيح لأي آية
+  String getAyahAudioUrl(int surahNumber, int ayahNumber, String reciterFolder) {
+    final surahStr = surahNumber.toString().padLeft(3, '0');
+    final ayahStr = ayahNumber.toString().padLeft(3, '0');
+    return 'https://everyayah.com';
+  }
+
+  // تشغيل آية محددة مع دعم التكرار والسرعة
+  Future<void> playAyah({
+    required int surahNumber,
+    required int ayahNumber,
+    String reciterFolder = 'Alafasy_128kbps',
+    int repeatCount = 1,
+    double speed = 1.0,
+  }) async {
     try {
-      lastError = null;
-      final rawJson = await rootBundle.loadString('assets/quran.json');
-      final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
-      final data = decoded['data'] as Map<String, dynamic>?;
-      final surahsJson = data?['surahs'] as List<dynamic>?;
+      final url = getAyahAudioUrl(surahNumber, ayahNumber, reciterFolder);
+      await _audioPlayer.stop();
+      await _audioPlayer.setSpeed(speed);
+      await _audioPlayer.setUrl(url);
 
-      if (surahsJson == null || surahsJson.isEmpty) {
-        lastError = 'ملف assets/quran.json لا يحتوي على قائمة surahs صالحة.';
-        return const <Surah>[];
+      for (int i = 0; i < repeatCount; i++) {
+        await _audioPlayer.seek(Duration.zero);
+        await _audioPlayer.play();
+        await _audioPlayer.playerStateStream.firstWhere(
+          (state) => state.processingState == ProcessingState.completed,
+        );
+        if (i < repeatCount - 1) {
+          await Future.delayed(const Duration(seconds: 1));
+        }
       }
-
-      final surahs = surahsJson
-          .map((item) => Surah.fromJson(item as Map<String, dynamic>))
-          .toList();
-
-      _cache = surahs;
-      return surahs;
-    } on FlutterError catch (e) {
-      lastError = 'تعذر العثور على assets/quran.json: ${e.message}';
-      return const <Surah>[];
     } catch (e) {
-      lastError = 'خطأ أثناء قراءة أو تحليل assets/quran.json: $e';
-      return const <Surah>[];
+      throw Exception('تعذر تشغيل التلاوة، تأكد من الاتصال بالإنترنت: $e');
     }
+  }
+
+  // جلب التفسير الميسر الحقيقي لأي آية
+  Future<String> getAyahTafsir(int surahNumber, int ayahNumber) async {
+    try {
+      final url = Uri.parse(
+          'https://alquran.cloud');
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['data']['text'] ?? 'لم يتم العثور على التفسير.';
+      } else {
+        return 'تعذر تحميل التفسير حالياً.';
+      }
+    } catch (e) {
+      return 'لا يوجد اتصال بالإنترنت لعرض التفسير.';
+    }
+  }
+
+  void dispose() {
+    _audioPlayer.dispose();
   }
 }
