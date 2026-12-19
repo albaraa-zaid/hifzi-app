@@ -1,364 +1,159 @@
 import 'package:flutter/material.dart';
-import '../models/surah_model.dart';
-import '../services/quran_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
-import 'surah_view_page.dart';
 
-class StatsPage extends StatefulWidget {
+class StatsPage extends StatelessWidget {
   const StatsPage({super.key});
-
-  @override
-  State<StatsPage> createState() => _StatsPageState();
-}
-
-class _StatsPageState extends State<StatsPage> {
-  List<Surah> _surahs = [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSurahs();
-  }
-
-  Future<void> _loadSurahs() async {
-    final surahs = await QuranService.loadQuran();
-    if (!mounted) return;
-    setState(() {
-      _surahs = surahs;
-      _loading = false;
-    });
-  }
-
-  List<Surah> get _favoriteSurahs {
-    final favIds = StorageService.favorites.toSet();
-    return _surahs.where((s) => favIds.contains('${s.number}')).toList();
-  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final memorizedCount = StorageService.memorizedAyahs.length;
-    final dailyGoal = StorageService.dailyGoal;
-    final goalRatio =
-        dailyGoal > 0 ? (memorizedCount / dailyGoal).clamp(0.0, 1.0) : 0.0;
-    final goalPercent = (goalRatio * 100).round();
-
-    final listeningMinutes = StorageService.listeningMinutes;
-    final streakDays = StorageService.streakDays;
+    final points = StorageService.points;
+    final streak = StorageService.streakDays;
     final activeDays = StorageService.activeDaysCount;
-    final weekly = StorageService.getLast7DaysActivity();
-    final maxWeekly = weekly.fold<int>(0, (a, b) => a > b ? a : b);
+    final minutes = StorageService.listeningMinutes;
+    final lastQuiz = StorageService.lastQuizScore;
+    final openedSurahs = StorageService.openedSurahs.length;
+    final dailyGoal = StorageService.dailyGoal;
+    final goalProgress = (memorizedCount / (dailyGoal == 0 ? 1 : dailyGoal))
+        .clamp(0.0, 1.0);
 
-    final dayLabels = const ['س', 'أ', 'إ', 'ث', 'أر', 'خ', 'ج'];
-    final favSurahs = _favoriteSurahs;
+    final last7Days = StorageService.getLast7DaysActivity();
+    final maxPoints = last7Days.fold<int>(
+      1,
+      (prev, entry) {
+        final p = (entry['points'] as int?) ?? 0;
+        return p > prev ? p : prev;
+      },
+    );
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await _loadSurahs();
-          if (mounted) setState(() {});
-        },
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
-              decoration: const BoxDecoration(
-                color: AppTheme.primaryGreen,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-                border: Border(
-                  bottom: BorderSide(color: AppTheme.gold, width: 2.5),
+      appBar: AppBar(title: const Text('الإحصاءات الحقيقية')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppTheme.ornateFrame(isDark: isDark),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'تقدم الهدف اليومي',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'التقدم والإحصائيات',
-                    style: TextStyle(
-                      color: AppTheme.lightGold,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'الآيات المحفوظة: $memorizedCount • $goalPercent% من الهدف ($dailyGoal آيات)',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: goalRatio,
-                      minHeight: 8,
-                      backgroundColor: Colors.white12,
-                      color: AppTheme.gold,
-                    ),
-                  ),
-                ],
-              ),
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: goalProgress,
+                  minHeight: 10,
+                  color: AppTheme.gold,
+                  backgroundColor: AppTheme.gold.withValues(alpha: 0.2),
+                ),
+                const SizedBox(height: 8),
+                Text('$memorizedCount / $dailyGoal آية محفوظة'),
+              ],
             ),
-
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 4 بطاقات إحصائيات حقيقية
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.45,
-                    children: [
-                      _MetricCard(
-                        label: 'آية مقروءة',
-                        value: '$memorizedCount',
-                        icon: Icons.menu_book_rounded,
-                        isDark: isDark,
-                      ),
-                      _MetricCard(
-                        label: 'دقيقة استماع',
-                        value: '$listeningMinutes',
-                        icon: Icons.headphones_rounded,
-                        isDark: isDark,
-                      ),
-                      _MetricCard(
-                        label: 'يوم متتالي',
-                        value: '$streakDays',
-                        icon: Icons.local_fire_department_rounded,
-                        isDark: isDark,
-                      ),
-                      _MetricCard(
-                        label: 'يوم نشط',
-                        value: '$activeDays',
-                        icon: Icons.calendar_today_rounded,
-                        isDark: isDark,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // رسم نشاط الأسبوع (7 أيام)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: AppTheme.ornateFrame(isDark: isDark),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'نشاط الأسبوع (7 أيام)',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          height: 120,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: List.generate(7, (i) {
-                              final val = weekly[i];
-                              final ratio =
-                                  maxWeekly > 0 ? (val / maxWeekly) : 0.0;
-                              return Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      '$val',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    AnimatedContainer(
-                                      duration: const Duration(milliseconds: 250),
-                                      width: 20,
-                                      height: (ratio * 72).clamp(6, 72),
-                                      decoration: BoxDecoration(
-                                        color: val > 0
-                                            ? AppTheme.gold
-                                            : AppTheme.gold
-                                                .withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      dayLabels[i],
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                      ],
+          ),
+          const SizedBox(height: 14),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.5,
+            children: [
+              _Card(label: 'الآيات المحفوظة', value: '$memorizedCount', isDark: isDark),
+              _Card(label: 'النقاط', value: '$points', isDark: isDark),
+              _Card(label: 'أيام المواظبة', value: '$streak', isDark: isDark),
+              _Card(label: 'الأيام النشطة', value: '$activeDays', isDark: isDark),
+              _Card(label: 'دقائق الاستماع', value: '$minutes', isDark: isDark),
+              _Card(label: 'آخر اختبار', value: '$lastQuiz%', isDark: isDark),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppTheme.ornateFrame(isDark: isDark),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'نشاط آخر 7 أيام',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // هدفك اليومي + %
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: AppTheme.ornateFrame(isDark: isDark),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'هدفك اليومي',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            Text(
-                              '$memorizedCount من $dailyGoal آيات',
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          '$goalPercent%',
-                          style: const TextStyle(
-                            color: AppTheme.gold,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'السور المفتوحة: $openedSurahs / 114',
+                      style: const TextStyle(color: AppTheme.gold, fontSize: 13),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 150,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: last7Days.map((entry) {
+                      final int dayPoints = (entry['points'] as int?) ?? 0;
+                      final int dayQuiz = (entry['quiz'] as int?) ?? 0;
+                      final String dayLabel = (entry['day'] ?? '').toString();
+                      final double ratio = (dayPoints / maxPoints).clamp(0.05, 1.0);
 
-                  // المفضلة الحقيقية من StorageService.favorites
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: AppTheme.ornateFrame(isDark: isDark),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'المفضلة',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            Text(
-                              '${favSurahs.length} سورة',
-                              style: const TextStyle(
-                                color: AppTheme.gold,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        if (_loading)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(12),
-                              child: CircularProgressIndicator(
-                                color: AppTheme.gold,
-                              ),
-                            ),
-                          )
-                        else if (favSurahs.isEmpty)
-                          const Text(
-                            'لا توجد سور في المفضلة بعد. أضف أي سورة من صفحة المصحف بالضغط على قلب المفضلة.',
-                            style: TextStyle(color: Colors.grey, fontSize: 13),
-                          )
-                        else
-                          ...favSurahs.map(
-                            (surah) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: CircleAvatar(
-                                backgroundColor: AppTheme.primaryGreen,
-                                child: Text(
-                                  '${surah.number}',
-                                  style: const TextStyle(
-                                    color: AppTheme.lightGold,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                surah.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${surah.revelationType} • ${surah.ayahs.length} آية',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              trailing: const Icon(
-                                Icons.chevron_left_rounded,
-                                color: AppTheme.gold,
-                              ),
-                              onTap: () async {
-                                await StorageService.setReadingRange(
-                                  surahNumber: surah.number,
-                                  fromAyah: 1,
-                                  toAyah: surah.ayahs.length,
-                                );
-                                if (!mounted) return;
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => SurahViewPage(surah: surah),
-                                  ),
-                                );
-                                if (mounted) setState(() {});
-                              },
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            '$dayPoints',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            width: 20,
+                            height: 85 * ratio,
+                            decoration: BoxDecoration(
+                              color: AppTheme.gold,
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ),
-                      ],
-                    ),
+                          const SizedBox(height: 6),
+                          Text(
+                            dayLabel,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          Text(
+                            'ق:$dayQuiz',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      );
+                    }).toList(),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _MetricCard extends StatelessWidget {
+class _Card extends StatelessWidget {
   final String label;
   final String value;
-  final IconData icon;
   final bool isDark;
 
-  const _MetricCard({
+  const _Card({
     required this.label,
     required this.value,
-    required this.icon,
     required this.isDark,
   });
 
@@ -370,16 +165,16 @@ class _MetricCard extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: AppTheme.gold, size: 24),
-          const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.gold,
+            ),
           ),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(fontSize: 13)),
         ],
       ),
     );
