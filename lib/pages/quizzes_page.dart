@@ -31,28 +31,32 @@ class _QuizzesPageState extends State<QuizzesPage> {
     final surahs = await QuranService.loadQuran();
     if (!mounted) return;
     final first = surahs.isNotEmpty ? surahs.first : null;
+    final questions = first != null
+        ? await QuizGenerator.generateQuiz(
+            count: 5,
+            surah: first.number,
+            type: 'completion',
+          )
+        : <QuizQuestion>[];
+    if (!mounted) return;
     setState(() {
       _surahs = surahs;
       _selectedSurah = first;
-      _questions = first != null
-          ? QuizGenerator.generateQuiz(
-              count: 5,
-              surah: first,
-              type: 'completion',
-            )
-          : [];
+      _questions = questions;
       _loading = false;
     });
   }
 
-  void _selectSurah(Surah surah) {
+  Future<void> _selectSurah(Surah surah) async {
+    final questions = await QuizGenerator.generateQuiz(
+      count: 5,
+      surah: surah.number,
+      type: 'completion',
+    );
+    if (!mounted) return;
     setState(() {
       _selectedSurah = surah;
-      _questions = QuizGenerator.generateQuiz(
-        count: 5,
-        surah: surah,
-        type: 'completion',
-      );
+      _questions = questions;
       _answers.clear();
       _submitted = false;
       _score = 0;
