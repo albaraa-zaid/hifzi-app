@@ -108,10 +108,9 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
       if (_audio.player.playing) {
         await _audio.player.pause();
       } else {
-        await _audio.playAyah(
+        await _audio.playSurah(
           reciterCode: StorageService.reciterCode,
           surahNumber: surah.number,
-          ayahNumber: ayah.number,
         );
       }
       if (mounted) setState(() {});
