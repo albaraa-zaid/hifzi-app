@@ -34,7 +34,13 @@ class _QuizzesPageState extends State<QuizzesPage> {
     setState(() {
       _surahs = surahs;
       _selectedSurah = first;
-      _questions = first != null ? QuizGenerator.generateForSurah(first) : [];
+      _questions = first != null
+          ? QuizGenerator.generateQuiz(
+              count: 5,
+              surah: first,
+              type: 'completion',
+            )
+          : [];
       _loading = false;
     });
   }
@@ -42,7 +48,11 @@ class _QuizzesPageState extends State<QuizzesPage> {
   void _selectSurah(Surah surah) {
     setState(() {
       _selectedSurah = surah;
-      _questions = QuizGenerator.generateForSurah(surah);
+      _questions = QuizGenerator.generateQuiz(
+        count: 5,
+        surah: surah,
+        type: 'completion',
+      );
       _answers.clear();
       _submitted = false;
       _score = 0;
