@@ -1,132 +1,85 @@
 import 'dart:math';
 import '../models/surah_model.dart';
+import 'quran_service.dart';
 
 class QuizQuestion {
-  final String type; // complete_ayah | verse_order | hide_ayah
   final String prompt;
-  final String versePreview;
   final List<String> options;
   final int correctIndex;
 
   const QuizQuestion({
-    required this.type,
     required this.prompt,
-    required this.versePreview,
     required this.options,
     required this.correctIndex,
   });
 }
 
 class QuizGenerator {
-  static List<QuizQuestion> generateForSurah({
-    required Surah surah,
-    required String type,
-    required int count,
+  static final Random _random = Random();
+
+  static List<QuizQuestion> generateForSurah(
+    Surah surah, {
+    int count = 5,
+    String type = 'completion',
   }) {
     final ayahs = surah.ayahs;
     if (ayahs.isEmpty) return const [];
 
-    final random = Random();
-    final targetCount = min(count, ayahs.length);
     final questions = <QuizQuestion>[];
-
-    final indices = List<int>.generate(ayahs.length, (i) => i)..shuffle(random);
+    final targetCount = min(count, ayahs.length);
 
     for (int i = 0; i < targetCount; i++) {
-      final idx = indices[i];
-      final ayah = ayahs[idx];
-      final nextAyah = (idx + 1 < ayahs.length) ? ayahs[idx + 1] : null;
+      final ayah = ayahs[i];
+      final correctText = ayah.text.trim();
 
-      // تجميع خيارات من نفس السورة فقط
-      final pool = <String>[];
-      for (final candidate in ayahs) {
-        if (candidate.number != ayah.number) {
-          pool.add(candidate.text);
+      final distractors = <String>[];
+      for (final other in ayahs) {
+        if (other.number != ayah.number && distractors.length < 3) {
+          distractors.add(other.text.trim());
         }
       }
-      pool.shuffle(random);
 
-      if (type == 'verse_order' && nextAyah != null) {
-        final distractors = <String>[];
-        for (final candidate in ayahs) {
-          if (candidate.number != nextAyah.number &&
-              candidate.number != ayah.number) {
-            distractors.add(candidate.text);
-          }
-          if (distractors.length == 3) break;
-        }
-        while (distractors.length < 3 && pool.isNotEmpty) {
-          final item = pool.removeAt(0);
-          if (item != nextAyah.text && !distractors.contains(item)) {
-            distractors.add(item);
-          }
-        }
-
-        final options = <String>[nextAyah.text, ...distractors]..shuffle(random);
-        final correctIndex = options.indexOf(nextAyah.text);
-
-        questions.add(
-          QuizQuestion(
-            type: 'verse_order',
-            prompt: 'ما الآية التي تلي الآية ${ayah.number} مباشرة؟',
-            versePreview: '${ayah.text} ﴿${ayah.number}﴾',
-            options: options,
-            correctIndex: correctIndex,
-          ),
-        );
-      } else if (type == 'hide_ayah') {
-        final distractors = pool.take(3).toList();
-        final options = <String>[ayah.text, ...distractors]..shuffle(random);
-        final correctIndex = options.indexOf(ayah.text);
-
-        questions.add(
-          QuizQuestion(
-            type: 'hide_ayah',
-            prompt: 'اختر نص الآية رقم ${ayah.number} الصحيحة:',
-            versePreview: '${ayah.text} ﴿${ayah.number}﴾',
-            options: options,
-            correctIndex: correctIndex,
-          ),
-        );
-      } else {
-        // complete_ayah
-        final words = ayah.text.split(RegExp(r'\s+'));
-        final splitAt = words.length > 3 ? (words.length ~/ 2) : 1;
-        final prefix = words.take(splitAt).join(' ');
-        final suffix = words.skip(splitAt).join(' ');
-
-        final suffixPool = <String>[];
-        for (final candidate in ayahs) {
-          if (candidate.number == ayah.number) continue;
-          final cWords = candidate.text.split(RegExp(r'\s+'));
-          final cSplit = cWords.length > 3 ? (cWords.length ~/ 2) : 1;
-          final cSuffix = cWords.skip(cSplit).join(' ');
-          if (cSuffix.isNotEmpty && cSuffix != suffix) {
-            suffixPool.add(cSuffix);
-          }
-        }
-        suffixPool.shuffle(random);
-
-        final distractors = suffixPool.take(3).toList();
-        while (distractors.length < 3) {
-          distractors.add('... (من آيات السورة)');
-        }
-
-        final options = <String>[suffix, ...distractors]..shuffle(random);
-        final correctIndex = options.indexOf(suffix);
-
-        questions.add(
-          QuizQuestion(
-            type: 'complete_ayah',
-            prompt: 'أكمل الآية رقم ${ayah.number}:',
-            versePreview: '$prefix ... ﴿${ayah.number}﴾',
-            options: options,
-            correctIndex: correctIndex,
-          ),
-        );
+      while (distractors.length < 3) {
+        distractors.add('آية أخرى من سورة ${surah.name}');
       }
+
+      final options = <String>[correctText, ...distractors.take(3)];
+      options.shuffle(_random);
+      final correctIndex = options.indexOf(correctText);
+
+      final prompt = type == 'verse_number'
+          ? 'ما نص الآية رقم ${ayah.number} من سورة ${surah.name}؟'
+          : 'أكمل / اختر نص الآية ${ayah.number} من سورة ${surah.name}:';
+
+      questions.add(
+        QuizQuestion(
+          prompt: prompt,
+          options: options,
+          correctIndex: correctIndex,
+        ),
+      );
     }
 
     return questions;
+  }
+
+  static Future<List<QuizQuestion>> generateQuiz({
+    required int count,
+    required int surah,
+    required String type,
+  }) async {
+    final surahs = await QuranService.loadQuran();
+    if (surahs.isEmpty) return const [];
+
+    final targetSurah = surahs.firstWhere(
+      (s) => s.number == surah,
+      orElse: () => surahs.first,
+    );
+
+    return generateForSurah(
+      targetSurah,
+      count: count,
+      type: type,
+    );
   }
 }
