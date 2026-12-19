@@ -27,6 +27,7 @@ class StorageService {
   static const _kLastSurah = 'last_surah';
   static const _kFromAyah = 'from_ayah';
   static const _kToAyah = 'to_ayah';
+  static const _kLastQuizScore = 'last_quiz_score';
   static const _kLastActiveDay = 'last_active_day';
   static const _kActiveDays = 'active_days';
   static const _kDailyActivity = 'daily_activity';
@@ -86,6 +87,10 @@ class StorageService {
     await _prefs.setString(_kDailyActivity, jsonEncode(activityMap));
   }
 
+  static Future<void> recordTodayActivity({int pointsDelta = 0, int minutesDelta = 0}) async {
+    await _recordActivity(pointsDelta: pointsDelta, minutesDelta: minutesDelta);
+  }
+
   // الإعدادات العامة
   static bool get onboardingDone => _prefs.getBool(_kOnboardingDone) ?? false;
   static Future<void> setOnboardingDone(bool v) => _prefs.setBool(_kOnboardingDone, v);
@@ -117,31 +122,30 @@ class StorageService {
   static bool isMemorized(int surah, int ayah) => memorizedAyahs.contains('$surah:$ayah');
 
   static Future<void> toggleMemorized(int surah, int ayah) async {
-    final list = memorizedAyahs.toSet();
+    final items = memorizedAyahs.toSet();
     final key = '$surah:$ayah';
-    final adding = !list.contains(key);
+    final adding = !items.contains(key);
     if (adding) {
-      list.add(key);
+      items.add(key);
       await addPoints(10);
     } else {
-      list.remove(key);
+      items.remove(key);
     }
-    await _prefs.setStringList(_kMemorizedAyahs, list.toList());
+    await _prefs.setStringList(_kMemorizedAyahs, items.toList());
   }
 
-  // المفضلة
+  // المفضلة (تقبل بارامتر واحد فقط: key بصيغة "surah:ayah")
   static List<String> get favorites => _prefs.getStringList(_kFavorites) ?? const [];
   static bool isFavorite(int surah, int ayah) => favorites.contains('$surah:$ayah');
 
-  static Future<void> toggleFavorite(int surah, int ayah) async {
-    final list = favorites.toSet();
-    final key = '$surah:$ayah';
-    if (list.contains(key)) {
-      list.remove(key);
+  static Future<void> toggleFavorite(String key) async {
+    final items = favorites.toSet();
+    if (items.contains(key)) {
+      items.remove(key);
     } else {
-      list.add(key);
+      items.add(key);
     }
-    await _prefs.setStringList(_kFavorites, list.toList());
+    await _prefs.setStringList(_kFavorites, items.toList());
   }
 
   // الملاحظات
@@ -187,6 +191,12 @@ class StorageService {
 
   // النقاط والمواظبة والاستماع
   static int get points => _prefs.getInt(_kPoints) ?? 0;
+
+  static Future<void> setPoints(int value) async {
+    final safe = value < 0 ? 0 : value;
+    await _prefs.setInt(_kPoints, safe);
+  }
+
   static Future<void> addPoints(int delta) async {
     if (delta <= 0) return;
     await _prefs.setInt(_kPoints, points + delta);
@@ -209,12 +219,19 @@ class StorageService {
     await _recordActivity(minutesDelta: mins);
   }
 
-  // آخر موضع قراءة
+  // آخر نتيجة اختبار
+  static int get lastQuizScore => _prefs.getInt(_kLastQuizScore) ?? 0;
+  static Future<void> setLastQuizScore(int score) async {
+    final safe = score < 0 ? 0 : score;
+    await _prefs.setInt(_kLastQuizScore, safe);
+  }
+
+  // آخر موضع قراءة ونطاق القراءة
   static int get lastSurah => _prefs.getInt(_kLastSurah) ?? 0;
   static int get fromAyah => _prefs.getInt(_kFromAyah) ?? 1;
   static int get toAyah => _prefs.getInt(_kToAyah) ?? 1;
 
-  static Future<void> setLastPosition({
+  static Future<void> setReadingRange({
     required int surah,
     required int fromAyah,
     required int toAyah,
@@ -223,6 +240,14 @@ class StorageService {
     await _prefs.setInt(_kFromAyah, fromAyah);
     await _prefs.setInt(_kToAyah, toAyah);
     await markSurahOpened(surah);
+  }
+
+  static Future<void> setLastPosition({
+    required int surah,
+    required int fromAyah,
+    required int toAyah,
+  }) async {
+    await setReadingRange(surah: surah, fromAyah: fromAyah, toAyah: toAyah);
   }
 
   // نشاط آخر 7 أيام (مرتب من الأقدم إلى الأحدث)
