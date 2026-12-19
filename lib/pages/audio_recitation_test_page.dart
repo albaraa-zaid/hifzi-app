@@ -28,11 +28,7 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
   Future<void> _load() async {
     final list = await QuranService.loadQuran();
     if (!mounted) return;
-    setState(() {
-      _surahs = list;
-      _surah = list.isNotEmpty ? list.first : null;
-      _loading = false;
-    });
+    setState(() { _surahs = list; _surah = list.isNotEmpty ? list.first : null; _loading = false; });
   }
 
   Ayah? get _currentAyah {
@@ -45,9 +41,7 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
     final s = _surah;
     if (s == null) return;
     try {
-      await _audio.playSurah(
-        reciterCode: StorageService.reciterCode, surahNumber: s.number,
-      );
+      await _audio.playSurah(reciterCode: StorageService.reciterCode, surahNumber: s.number);
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
@@ -81,8 +75,24 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: 'اختبار التسميع الصوتي',
-            subtitle: 'النجاح: $_passed / $_tested ($pct%)',
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('اختبار التسميع الصوتي', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('النجاح: $_passed / $_tested ($pct%)', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: _loading
@@ -91,46 +101,25 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
                     padding: const EdgeInsets.all(14),
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: AppTheme.ornateFrame(isDark: isDark),
+                        padding: const EdgeInsets.all(12), decoration: AppTheme.ornateFrame(isDark: isDark),
                         child: DropdownButtonFormField<int>(
-                          initialValue: _surah?.number,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: 'اختر السورة',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
+                          initialValue: _surah?.number, isExpanded: true,
+                          decoration: InputDecoration(labelText: 'اختر السورة', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                           items: _surahs.map((s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}'))).toList(),
-                          onChanged: (n) {
-                            if (n == null) return;
-                            setState(() {
-                              _surah = _surahs.firstWhere((item) => item.number == n);
-                              _ayahIndex = 0;
-                              _revealed = false;
-                            });
-                          },
+                          onChanged: (n) { if (n != null) setState(() { _surah = _surahs.firstWhere((item) => item.number == n); _ayahIndex = 0; _revealed = false; }); },
                         ),
                       ),
                       const SizedBox(height: 14),
                       Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: AppTheme.emeraldCardDecoration,
+                        padding: const EdgeInsets.all(20), decoration: AppTheme.emeraldCardDecoration(),
                         child: Column(
                           children: [
-                            Text(
-                              '${_surah?.name ?? ''} • آية ${ayah?.number ?? 1}',
-                              style: const TextStyle(color: AppTheme.lightGold, fontWeight: FontWeight.bold),
-                            ),
+                            Text('${_surah?.name ?? ''} • آية ${ayah?.number ?? 1}', style: const TextStyle(color: AppTheme.lightGold, fontWeight: FontWeight.bold)),
                             const GoldOrnamentDivider(),
                             Text(
                               ayah == null ? '' : (_revealed ? '${ayah.text} ﴿${ayah.number}﴾' : 'سمّع الآية بصوتك ثم اكشف النص'),
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: _revealed ? StorageService.fontSize : 16,
-                                height: 1.9,
-                                fontWeight: _revealed ? FontWeight.bold : FontWeight.normal,
-                              ),
+                              style: TextStyle(color: Colors.white, fontSize: _revealed ? StorageService.fontSize : 16, height: 1.9, fontWeight: _revealed ? FontWeight.bold : FontWeight.normal),
                             ),
                             const SizedBox(height: 16),
                             Row(
@@ -138,18 +127,12 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
                               children: [
                                 ElevatedButton.icon(
                                   onPressed: _playHint,
-                                  icon: StreamBuilder<PlayerState>(
-                                    stream: _audio.player.playerStateStream,
-                                    builder: (_, s) => Icon((s.data?.playing ?? false) ? Icons.pause : Icons.volume_up),
-                                  ),
+                                  icon: StreamBuilder<PlayerState>(stream: _audio.player.playerStateStream, builder: (_, s) => Icon((s.data?.playing ?? false) ? Icons.pause : Icons.volume_up)),
                                   label: const Text('استماع تلميح'),
                                 ),
                                 const SizedBox(width: 10),
                                 OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: AppTheme.lightGold,
-                                    side: const BorderSide(color: AppTheme.lightGold),
-                                  ),
+                                  style: OutlinedButton.styleFrom(foregroundColor: AppTheme.lightGold, side: const BorderSide(color: AppTheme.lightGold)),
                                   onPressed: () => setState(() => _revealed = !_revealed),
                                   icon: Icon(_revealed ? Icons.visibility_off : Icons.visibility),
                                   label: Text(_revealed ? 'إخفاء' : 'كشف الآية'),
@@ -162,21 +145,9 @@ class _AudioRecitationTestPageState extends State<AudioRecitationTestPage> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () => _recordResult(true),
-                              icon: const Icon(Icons.check_circle),
-                              label: const Text('أتقنت التسميع'),
-                            ),
-                          ),
+                          Expanded(child: ElevatedButton.icon(onPressed: () => _recordResult(true), icon: const Icon(Icons.check_circle), label: const Text('أتقنت التسميع'))),
                           const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _recordResult(false),
-                              icon: const Icon(Icons.replay),
-                              label: const Text('أحتاج مراجعة'),
-                            ),
-                          ),
+                          Expanded(child: OutlinedButton.icon(onPressed: () => _recordResult(false), icon: const Icon(Icons.replay), label: const Text('أحتاج مراجعة'))),
                         ],
                       ),
                     ],
