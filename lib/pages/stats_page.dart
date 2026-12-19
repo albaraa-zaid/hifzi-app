@@ -10,7 +10,8 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  List> _week = [];
+  List<dynamic> _week = [];
+
   bool _loading = true;
 
   @override
