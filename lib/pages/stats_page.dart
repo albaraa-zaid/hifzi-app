@@ -2,179 +2,142 @@ import 'package:flutter/material.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 
-class StatsPage extends StatelessWidget {
-  const StatsPage({super.key});
+class StatsPage extends StatefulWidget {
+  final VoidCallback? onSettingsChanged;
+  const StatsPage({super.key, this.onSettingsChanged});
+  @override
+  State<StatsPage> createState() => _StatsPageState();
+}
+
+class _StatsPageState extends State<StatsPage> {
+  Map<String, int> _week = {};
+  bool _loading = true;
 
   @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final memorizedCount = StorageService.memorizedAyahs.length;
-    final points = StorageService.points;
-    final streak = StorageService.streakDays;
-    final activeDays = StorageService.activeDaysCount;
-    final minutes = StorageService.listeningMinutes;
-    final lastQuiz = StorageService.lastQuizScore;
-    final openedSurahs = StorageService.openedSurahs.length;
-    final dailyGoal = StorageService.dailyGoal;
-    final goalProgress = (memorizedCount / (dailyGoal == 0 ? 1 : dailyGoal))
-        .clamp(0.0, 1.0);
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-    final last7Days = StorageService.getLast7DaysActivity();
-    final maxPoints = last7Days.fold<int>(
-      1,
-      (prev, entry) {
-        final p = (entry['points'] as int?) ?? 0;
-        return p > prev ? p : prev;
-      },
-    );
+  Future<void> _load() async {
+    final data = await StorageService.getLast7DaysActivity();
+    if (!mounted) return;
+    setState(() { _week = data; _loading = false; });
+  }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('الإحصاءات الحقيقية')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+  Widget _statCard(String label, String value, IconData icon, {bool dark = false}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: dark ? AppTheme.emeraldCardDecoration : AppTheme.ornateFrame(isDark: false),
+      child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: AppTheme.ornateFrame(isDark: isDark),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'تقدم الهدف اليومي',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: goalProgress,
-                  minHeight: 10,
-                  color: AppTheme.gold,
-                  backgroundColor: AppTheme.gold.withValues(alpha: 0.2),
-                ),
-                const SizedBox(height: 8),
-                Text('$memorizedCount / $dailyGoal آية محفوظة'),
-              ],
+          Icon(icon, color: dark ? AppTheme.lightGold : AppTheme.gold, size: 26),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 22, fontWeight: FontWeight.bold,
+              color: dark ? Colors.white : AppTheme.primaryGreen,
             ),
           ),
-          const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.5,
-            children: [
-              _Card(label: 'الآيات المحفوظة', value: '$memorizedCount', isDark: isDark),
-              _Card(label: 'النقاط', value: '$points', isDark: isDark),
-              _Card(label: 'أيام المواظبة', value: '$streak', isDark: isDark),
-              _Card(label: 'الأيام النشطة', value: '$activeDays', isDark: isDark),
-              _Card(label: 'دقائق الاستماع', value: '$minutes', isDark: isDark),
-              _Card(label: 'آخر اختبار', value: '$lastQuiz%', isDark: isDark),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: AppTheme.ornateFrame(isDark: isDark),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'نشاط آخر 7 أيام',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                    Text(
-                      'السور المفتوحة: $openedSurahs / 114',
-                      style: const TextStyle(color: AppTheme.gold, fontSize: 13),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 150,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: last7Days.map((entry) {
-                      final int dayPoints = (entry['points'] as int?) ?? 0;
-                      final int dayQuiz = (entry['quiz'] as int?) ?? 0;
-                      final String dayLabel = (entry['day'] ?? '').toString();
-                      final double ratio = (dayPoints / maxPoints).clamp(0.05, 1.0);
-
-                      return Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            '$dayPoints',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            width: 20,
-                            height: 85 * ratio,
-                            decoration: BoxDecoration(
-                              color: AppTheme.gold,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            dayLabel,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          Text(
-                            'ق:$dayQuiz',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Text(label, style: TextStyle(fontSize: 12, color: dark ? Colors.white70 : Colors.grey)),
         ],
       ),
     );
   }
-}
-
-class _Card extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool isDark;
-
-  const _Card({
-    required this.label,
-    required this.value,
-    required this.isDark,
-  });
-
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: AppTheme.ornateFrame(isDark: isDark),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final memCount = StorageService.memorizedAyahs.length;
+    final pct = ((memCount / 6236) * 100).clamp(0.0, 100.0);
+    final entries = _week.entries.toList();
+    final maxVal = entries.fold<int>(1, (m, e) => e.value > m ? e.value : m);
+
+    return Scaffold(
+      body: Column(
         children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.gold,
-            ),
+          IslamicCurvedHeader(
+            title: 'الإحصائيات والإنجاز',
+            subtitle: 'تتبع حقيقي لحفظك واستماعك واختباراتك',
           ),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 13)),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: AppTheme.gold))
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.all(14),
+                      children: [
+                        GridView.count(
+                          crossAxisCount: 2, shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.25,
+                          children: [
+                            _statCard('الآيات المحفوظة', '$memCount', Icons.verified, dark: true),
+                            _statCard('نسبة المصحف', '${pct.toStringAsFixed(1)}%', Icons.pie_chart),
+                            _statCard('النقاط', '${StorageService.points}', Icons.stars),
+                            _statCard('آخر اختبار', '${StorageService.lastQuizScore}%', Icons.quiz),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: AppTheme.ornateFrame(isDark: isDark),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text('نشاط آخر 7 أيام', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              const GoldOrnamentDivider(),
+                              if (entries.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 20),
+                                  child: Text('لا يوجد نشاط مسجّل بعد.', textAlign: TextAlign.center),
+                                )
+                              else
+                                SizedBox(
+                                  height: 150,
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: entries.map((e) {
+                                      final ratio = (e.value / maxVal).clamp(0.08, 1.0);
+                                      return Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.end,
+                                            children: [
+                                              Text('${e.value}', style: const TextStyle(fontSize: 11)),
+                                              const SizedBox(height: 4),
+                                              Container(
+                                                height: 95 * ratio,
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.primaryGreen,
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  border: Border.all(color: AppTheme.gold),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(e.key.substring(5), style: const TextStyle(fontSize: 10)),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'أيام المواظبة: ${StorageService.streakDays} • دقائق الاستماع: ${StorageService.listeningMinutes}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
         ],
       ),
     );
