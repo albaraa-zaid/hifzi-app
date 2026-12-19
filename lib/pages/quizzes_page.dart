@@ -39,13 +39,7 @@ class _QuizzesPageState extends State<QuizzesPage> {
   Future<void> _selectSurah(Surah s) async {
     final qs = await QuizGenerator.generateQuiz(count: 5, surah: s.number, type: 'completion');
     if (!mounted) return;
-    setState(() {
-      _selectedSurah = s;
-      _questions = qs;
-      _answers.clear();
-      _submitted = false;
-      _score = 0;
-    });
+    setState(() { _selectedSurah = s; _questions = qs; _answers.clear(); _submitted = false; _score = 0; });
   }
 
   Future<void> _submit() async {
@@ -67,8 +61,24 @@ class _QuizzesPageState extends State<QuizzesPage> {
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: 'اختبارات الحفظ',
-            subtitle: 'آخر نتيجة: ${StorageService.lastQuizScore}% • النقاط: ${StorageService.points}',
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+              child: Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('اختبارات الحفظ', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('آخر نتيجة: ${StorageService.lastQuizScore}% • النقاط: ${StorageService.points}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: _loading
@@ -77,42 +87,24 @@ class _QuizzesPageState extends State<QuizzesPage> {
                     padding: const EdgeInsets.all(14),
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: AppTheme.ornateFrame(isDark: isDark),
+                        padding: const EdgeInsets.all(12), decoration: AppTheme.ornateFrame(isDark: isDark),
                         child: DropdownButtonFormField<int>(
-                          initialValue: _selectedSurah?.number,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: 'اختر السورة',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
+                          initialValue: _selectedSurah?.number, isExpanded: true,
+                          decoration: InputDecoration(labelText: 'اختر السورة', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
                           items: _surahs.map((s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}'))).toList(),
-                          onChanged: (n) {
-                            if (n == null) return;
-                            _selectSurah(_surahs.firstWhere((item) => item.number == n));
-                          },
+                          onChanged: (n) { if (n != null) _selectSurah(_surahs.firstWhere((item) => item.number == n)); },
                         ),
                       ),
                       if (_submitted) ...[
                         const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: AppTheme.emeraldCardDecoration,
-                          child: Text(
-                            'نتيجتك: $_score%',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppTheme.lightGold, fontSize: 22, fontWeight: FontWeight.bold),
-                          ),
-                        ),
+                        Container(padding: const EdgeInsets.all(16), decoration: AppTheme.emeraldCardDecoration(), child: Text('نتيجتك: $_score%', textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.lightGold, fontSize: 22, fontWeight: FontWeight.bold))),
                       ],
                       const SizedBox(height: 12),
                       ...List.generate(_questions.length, (qi) {
                         final q = _questions[qi];
                         final chosen = _answers[qi];
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(14),
-                          decoration: AppTheme.ornateFrame(isDark: isDark),
+                          margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: isDark),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -122,13 +114,8 @@ class _QuizzesPageState extends State<QuizzesPage> {
                                 final isOk = _submitted && oi == q.correctIndex;
                                 final isWrong = _submitted && chosen == oi && oi != q.correctIndex;
                                 return RadioListTile<int>(
-                                  value: oi,
-                                  groupValue: chosen,
-                                  activeColor: AppTheme.gold,
-                                  title: Text(q.options[oi]),
-                                  subtitle: isOk
-                                      ? const Text('صحيح', style: TextStyle(color: AppTheme.primaryGreen, fontWeight: FontWeight.bold))
-                                      : (isWrong ? const Text('اختيارك', style: TextStyle(color: Colors.redAccent)) : null),
+                                  value: oi, groupValue: chosen, activeColor: AppTheme.gold, title: Text(q.options[oi]),
+                                  subtitle: isOk ? const Text('صحيح', style: TextStyle(color: AppTheme.primaryGreen, fontWeight: FontWeight.bold)) : (isWrong ? const Text('اختيارك', style: TextStyle(color: Colors.redAccent)) : null),
                                   onChanged: _submitted ? null : (v) { if (v != null) setState(() => _answers[qi] = v); },
                                 );
                               }),
