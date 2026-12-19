@@ -12,8 +12,34 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await StorageService.init();
-  await QuranService.loadQuran();
+
+  Object? initError;
+  try {
+    await StorageService.init();
+  } catch (e) {
+    initError = e;
+  }
+
+  if (initError != null) {
+    runApp(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'تعذر تهيئة بيانات التطبيق:\n$initError',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+
   runApp(const HifziApp());
 }
 
@@ -27,6 +53,28 @@ class HifziApp extends StatefulWidget {
 class _HifziAppState extends State<HifziApp> {
   bool _isDark = StorageService.isDark;
   bool _onboardingDone = StorageService.onboardingDone;
+  bool _quranReady = false;
+  String? _quranError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuranInBackground();
+  }
+
+  Future<void> _loadQuranInBackground() async {
+    try {
+      await QuranService.loadQuran();
+      if (!mounted) return;
+      setState(() => _quranReady = true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _quranError = e.toString();
+        _quranReady = true;
+      });
+    }
+  }
 
   void _refreshApp() {
     setState(() {
@@ -37,6 +85,21 @@ class _HifziAppState extends State<HifziApp> {
 
   @override
   Widget build(BuildContext context) {
+    Widget homeWidget;
+    if (!_quranReady) {
+      homeWidget = const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: AppTheme.gold),
+        ),
+      );
+    } else if (_quranError != null && !_onboardingDone) {
+      homeWidget = OnboardingPage(onFinished: _refreshApp);
+    } else {
+      homeWidget = _onboardingDone
+          ? MainShell(onSettingsChanged: _refreshApp)
+          : OnboardingPage(onFinished: _refreshApp);
+    }
+
     return MaterialApp(
       title: 'حفظي - Hifzi',
       debugShowCheckedModeBanner: false,
@@ -49,9 +112,7 @@ class _HifziAppState extends State<HifziApp> {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: _onboardingDone
-          ? MainShell(onSettingsChanged: _refreshApp)
-          : OnboardingPage(onFinished: _refreshApp),
+      home: homeWidget,
     );
   }
 }
