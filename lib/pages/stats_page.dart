@@ -10,7 +10,7 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  Map<String, int> _week = {};
+  List> _week = [];
   bool _loading = true;
 
   @override
@@ -20,45 +20,36 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Future<void> _load() async {
-    final data = await StorageService.getLast7DaysActivity();
+    final data = StorageService.getLast7DaysActivity();
     if (!mounted) return;
-    setState(() {
-      _week = data;
-      _loading = false;
-    });
+    setState(() { _week = data; _loading = false; });
   }
 
   Widget _statCard(String label, String value, IconData icon, {bool dark = false}) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration:
-          dark ? AppTheme.emeraldCardDecoration() : AppTheme.ornateFrame(isDark: false),
+      decoration: dark ? AppTheme.emeraldCardDecoration() : AppTheme.ornateFrame(isDark: false),
       child: Column(
         children: [
           Icon(icon, color: dark ? AppTheme.lightGold : AppTheme.gold, size: 26),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: dark ? Colors.white : AppTheme.primaryGreen,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(fontSize: 12, color: dark ? Colors.white70 : Colors.grey),
-          ),
+          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: dark ? Colors.white : AppTheme.primaryGreen)),
+          Text(label, style: TextStyle(fontSize: 12, color: dark ? Colors.white70 : Colors.grey)),
         ],
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final memCount = StorageService.memorizedAyahs.length;
     final pct = ((memCount / 6236) * 100).clamp(0.0, 100.0);
-    final entries = _week.entries.toList();
+    final entries = _week.map((row) {
+      final date = (row['date'] ?? '').toString();
+      final val = (row['actions'] as int?) ?? 0;
+      return MapEntry(date.length >= 10 ? date.substring(5) : date, val);
+    }).toList();
     final maxVal = entries.fold<int>(1, (m, e) => e.value > m ? e.value : m);
 
     return Scaffold(
@@ -70,14 +61,10 @@ class _StatsPageState extends State<StatsPage> {
               child: Row(
                 children: [
                   if (Navigator.of(context).canPop())
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
+                    IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
                   const Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('الإحصائيات والإنجاز', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
                         Text('تتبع حقيقي لحفظك واستماعك واختباراتك', style: TextStyle(color: Colors.white70, fontSize: 12)),
@@ -133,7 +120,7 @@ class _StatsPageState extends State<StatsPage> {
                                               const SizedBox(height: 4),
                                               Container(height: 95 * ratio, decoration: BoxDecoration(color: AppTheme.primaryGreen, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.gold))),
                                               const SizedBox(height: 6),
-                                              Text(e.key.substring(5), style: const TextStyle(fontSize: 10)),
+                                              Text(e.key, style: const TextStyle(fontSize: 10)),
                                             ],
                                           ),
                                         ),
