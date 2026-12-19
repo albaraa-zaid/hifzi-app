@@ -10,8 +10,8 @@ class AudioService {
 
   final AudioPlayer player = AudioPlayer();
 
-  // خريطة ربط أكواد القراء بخوادم MP3Quran السريعة والمستقرة للسور الكاملة
-  static const Map<String, String> _mp3QuranServers = {
+  // خريطة سيرفرات MP3Quran الكاملة والموثوقة للسور الكاملة
+  static const Map<String, String> _mp3QuranUrls = {
     'ar.alafasy': 'https://mp3quran.net',
     'ar.abdulbasitmurattal': 'https://mp3quran.net',
     'ar.abdulbasitmujawwad': 'https://mp3quran.net',
@@ -44,7 +44,7 @@ class AudioService {
     'ar.warsh': 'https://mp3quran.net',
   };
 
-  // خريطة ربط أكواد القراء بخوادم EveryAyah لتلاوة الآيات المنفردة والتكرار
+  // خريطة مجلدات EveryAyah الكاملة للآيات المنفردة والتكرار
   static const Map<String, String> _everyAyahFolders = {
     'ar.alafasy': 'Alafasy_128kbps',
     'ar.abdulbasitmurattal': 'Abdul_Basit_Murattal_192kbps',
@@ -68,21 +68,22 @@ class AudioService {
     'ar.basfar': 'Abdullah_Basfar_192kbps',
     'ar.juhanee': 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
     'ar.shaatree': 'Abu_Bakr_Ash-Shaatree_128kbps',
+    'ar.rifai': 'Hani_Rifai_192kbps',
     'ar.tablaway': 'Mohammad_al_Tablaway_128kbps',
     'ar.akhdar': 'Ibrahim_Akhdar_32kbps',
     'ar.ayman': 'Ayman_Sowaid_64kbps',
     'ar.khalefa': 'khalefa_al_tunaiji_64kbps',
     'ar.salahbudair': 'Salah_Al_Budair_128kbps',
+    'ar.abdullahbasfar': 'Abdullah_Basfar_192kbps',
+    'ar.warsh': 'warsh/warsh_ibrahim_aldosary_128kbps',
   };
 
-  // رابط السورة الكاملة من MP3Quran (رقم السورة 3 خانات مثل 001.mp3)
   String buildSurahAudioUrl(String reciterCode, int surahNumber) {
-    final server = _mp3QuranServers[reciterCode] ?? 'https://mp3quran.net';
+    final baseUrl = _mp3QuranUrls[reciterCode] ?? 'https://mp3quran.net';
     final surahStr = surahNumber.toString().padLeft(3, '0');
-    return '$server/$surahStr.mp3';
+    return '$baseUrl/$surahStr.mp3';
   }
 
-  // رابط الآية المنفردة من EveryAyah (مثال: 001001.mp3)
   String buildAyahAudioUrl(String reciterCode, int surahNumber, int ayahNumber) {
     final folder = _everyAyahFolders[reciterCode] ?? 'Alafasy_128kbps';
     final surahStr = surahNumber.toString().padLeft(3, '0');
@@ -117,7 +118,6 @@ class AudioService {
     await file.writeAsBytes(response.bodyBytes, flush: true);
   }
 
-  // تشغيل سورة كاملة (من الملف المحلي إن وجد أو من الإنترنت)
   Future<void> playSurah({
     required String reciterCode,
     required int surahNumber,
@@ -138,7 +138,6 @@ class AudioService {
     await player.play();
   }
 
-  // تشغيل آية محددة مع ميزة التكرار الذكي للحفظ
   Future<void> playAyahWithRepeat({
     required String reciterCode,
     required int surahNumber,
