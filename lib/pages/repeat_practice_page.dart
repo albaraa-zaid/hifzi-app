@@ -23,10 +23,14 @@ class _RepeatPracticePageState extends State<RepeatPracticePage> {
   @override
   void initState() {
     super.initState();
-    _index = widget.initialIndex.clamp(0, widget.surah.ayahs.isEmpty ? 0 : widget.surah.ayahs.length - 1);
+    _index = widget.initialIndex.clamp(
+      0,
+      widget.surah.ayahs.isEmpty ? 0 : widget.surah.ayahs.length - 1,
+    );
   }
 
-  Ayah? get _ayah => widget.surah.ayahs.isEmpty ? null : widget.surah.ayahs[_index];
+  Ayah? get _ayah =>
+      widget.surah.ayahs.isEmpty ? null : widget.surah.ayahs[_index];
 
   Future<void> _playCycle() async {
     final ayah = _ayah;
@@ -40,14 +44,19 @@ class _RepeatPracticePageState extends State<RepeatPracticePage> {
     try {
       while (_completedRepeats < _targetRepeats && mounted && _isPlaying) {
         await _audio.playSurah(
-          reciterCode: StorageService.reciterCode, surahNumber: widget.surah.number, speed: _speed,
+          reciterCode: StorageService.reciterCode,
+          surahNumber: widget.surah.number,
+          speed: _speed,
         );
         if (!mounted || !_isPlaying) break;
         setState(() => _completedRepeats++);
         await StorageService.addPoints(2);
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
+      }
     } finally {
       if (mounted) setState(() => _isPlaying = false);
     }
@@ -65,17 +74,37 @@ class _RepeatPracticePageState extends State<RepeatPracticePage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ayah = _ayah;
-    final isMem = ayah != null && StorageService.isMemorized(widget.surah.number, ayah.number);
+    final isMem = ayah != null &&
+        StorageService.isMemorized(widget.surah.number, ayah.number);
 
     return Scaffold(
       body: Column(
         children: [
           IslamicCurvedHeader(
-            title: 'تكرار الحفظ',
-            subtitle: '${widget.surah.name} • آية ${ayah?.number ?? 1}',
-            trailing: IconButton(
-              icon: Icon(_hideText ? Icons.visibility_off : Icons.visibility, color: AppTheme.lightGold),
-              onPressed: () => setState(() => _hideText = !_hideText),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('تكرار الحفظ', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text('${widget.surah.name} • آية ${ayah?.number ?? 1}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(_hideText ? Icons.visibility_off : Icons.visibility, color: AppTheme.lightGold),
+                    onPressed: () => setState(() => _hideText = !_hideText),
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -84,7 +113,7 @@ class _RepeatPracticePageState extends State<RepeatPracticePage> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: AppTheme.emeraldCardDecoration,
+                  decoration: AppTheme.emeraldCardDecoration(),
                   child: Column(
                     children: [
                       Text('$_completedRepeats / $_targetRepeats', style: const TextStyle(color: AppTheme.lightGold, fontSize: 32, fontWeight: FontWeight.bold)),
@@ -119,9 +148,7 @@ class _RepeatPracticePageState extends State<RepeatPracticePage> {
                         children: [
                           for (final n in [3, 5, 7, 10, 20])
                             ChoiceChip(
-                              label: Text('${n}x'),
-                              selected: _targetRepeats == n,
-                              selectedColor: AppTheme.gold,
+                              label: Text('${n}x'), selected: _targetRepeats == n, selectedColor: AppTheme.gold,
                               onSelected: (_) => setState(() { _targetRepeats = n; _completedRepeats = 0; }),
                             ),
                         ],
@@ -137,10 +164,7 @@ class _RepeatPracticePageState extends State<RepeatPracticePage> {
                           ),
                           if (ayah != null)
                             OutlinedButton.icon(
-                              onPressed: () async {
-                                await StorageService.toggleMemorized(widget.surah.number, ayah.number);
-                                if (mounted) setState(() {});
-                              },
+                              onPressed: () async { await StorageService.toggleMemorized(widget.surah.number, ayah.number); if (mounted) setState(() {}); },
                               icon: Icon(isMem ? Icons.check_circle : Icons.bookmark_add, color: AppTheme.gold),
                               label: Text(isMem ? 'محفوظة' : 'تثبيت الحفظ'),
                             ),
