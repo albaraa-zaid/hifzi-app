@@ -33,4 +33,5 @@ flutter:
 
   assets:
     - assets/quran.json
+    - assets/tafsir.json
     - assets/images/app_icon.png
