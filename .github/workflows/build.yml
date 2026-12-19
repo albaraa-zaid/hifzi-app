@@ -160,6 +160,20 @@ jobs:
             flutter create . --platforms=android --org com.hifzi.app --project-name hifzi
           fi
 
+      - name: Fix Kotlin repository
+        run: |
+          python3 - <<'EOF'
+          import pathlib
+          p = pathlib.Path("android/settings.gradle.kts")
+          t = p.read_text(encoding="utf-8")
+          # أضف mavenCentral و google قبل gradlePluginPortal لو مو موجودة
+          if "mavenCentral()" not in t:
+              t = t.replace("gradlePluginPortal()", "mavenCentral()\n        google()\n        gradlePluginPortal()")
+          # تأكد أن repositories في الـ build فيه mavenCentral
+          p.write_text(t, encoding="utf-8")
+          print(p.read_text(encoding="utf-8"))
+          EOF
+
       - name: Set Android app name to حفظي
         run: |
           python3 - <<'EOF'
