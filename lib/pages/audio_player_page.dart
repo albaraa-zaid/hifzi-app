@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import '../models/reciter_model.dart';
@@ -11,152 +11,93 @@ import '../theme/app_theme.dart';
 
 class AudioPlayerPage extends StatefulWidget {
   final Surah? initialSurah;
-  const AudioPlayerPage({super.key, this.initialSurah});
-
+  final VoidCallback? onSettingsChanged;
+  const AudioPlayerPage({super.key, this.initialSurah, this.onSettingsChanged});
   @override
   State<AudioPlayerPage> createState() => _AudioPlayerPageState();
 }
 
 class _AudioPlayerPageState extends State<AudioPlayerPage> {
   final AudioService _audio = AudioService();
-
   List<Surah> _surahs = [];
-  Surah? _selectedSurah;
-  Reciter _selectedReciter = kReciters.first;
-
-  bool _isDownloaded = false;
-  bool _isDownloading = false;
-  bool _shuffle = false;
-  bool _loop = false;
-  String _statusMessage = '';
-  DateTime? _playStartTime;
+  Surah? _surah;
+  late String _reciterCode;
+  double _speed = 1.0;
+  bool _loopSurah = false, _downloaded = false, _downloading = false;
+  int _listenSeconds = 0;
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
-    _selectedReciter = kReciters.firstWhere(
-      (r) => r.code == StorageService.reciterCode,
-      orElse: () => kReciters.first,
-    );
-    _initSurahs();
+    _reciterCode = StorageService.reciterCode;
+    _load();
   }
 
-  Future<void> _initSurahs() async {
-    final surahs = await QuranService.loadQuran();
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Reciter get _reciter => kReciters.firstWhere(
+        (r) => r.code == _reciterCode,
+        orElse: () => kReciters.first,
+      );
+
+  Future<void> _load() async {
+    final list = await QuranService.loadQuran();
     if (!mounted) return;
-    final initial = widget.initialSurah ??
-        (surahs.isNotEmpty
-            ? surahs.firstWhere(
-                (s) => s.number == (StorageService.lastSurah > 0 ? StorageService.lastSurah : 1),
-                orElse: () => surahs.first,
-              )
-            : null);
-
-    setState(() {
-      _surahs = surahs;
-      _selectedSurah = initial;
-    });
-    await _checkDownloaded();
+    final picked = widget.initialSurah ?? (list.isNotEmpty ? list.first : null);
+    setState(() { _surahs = list; _surah = picked; });
+    if (picked != null) _checkDownload(picked.number);
   }
 
-  Future<void> _checkDownloaded() async {
-    if (_selectedSurah == null) return;
-    final ok = await _audio.isSurahDownloaded(
-      _selectedReciter.code,
-      _selectedSurah!.number,
-    );
-    if (mounted) setState(() => _isDownloaded = ok);
+  Future<void> _checkDownload(int num) async {
+    final ok = await _audio.isSurahDownloaded(_reciterCode, num);
+    if (mounted) setState(() => _downloaded = ok);
+  }
+
+  void _syncTimer(bool playing) {
+    _tick?.cancel();
+    if (!playing) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) async {
+      _listenSeconds++;
+      if (_listenSeconds % 60 == 0) {
+        await StorageService.addListeningMinutes(1);
+        if (mounted) setState(() {});
+      }
+    });
   }
 
   Future<void> _togglePlay() async {
-    if (_selectedSurah == null) return;
-    final player = _audio.player;
-    if (player.playing) {
-      await player.pause();
-      await _flushListeningMinutes();
+    final s = _surah;
+    if (s == null) return;
+    try {
+      if (_audio.player.playing) {
+        await _audio.player.pause();
+        _syncTimer(false);
+      } else {
+        await _audio.playSurah(
+          reciterCode: _reciterCode, surahNumber: s.number,
+          speed: _speed, loopSurah: _loopSurah,
+        );
+        _syncTimer(true);
+      }
       if (mounted) setState(() {});
-      return;
-    }
-
-    _playStartTime = DateTime.now();
-    try {
-      await _audio.playSurah(
-        reciterCode: _selectedReciter.code,
-        surahNumber: _selectedSurah!.number,
-        loopSurah: _loop,
-      );
-      await StorageService.setReadingRange(
-        surahNumber: _selectedSurah!.number,
-        fromAyah: 1,
-        toAyah: _selectedSurah!.ayahs.length,
-      );
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تشغيل التلاوة: $e')),
-      );
-    }
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _flushListeningMinutes() async {
-    if (_playStartTime == null) return;
-    final elapsed = DateTime.now().difference(_playStartTime!).inMinutes;
-    _playStartTime = null;
-    if (elapsed > 0) {
-      await StorageService.addListeningMinutes(elapsed);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
     }
   }
-
-  Future<void> _seekBy(int seconds) async {
-    final player = _audio.player;
-    final current = player.position;
-    final duration = player.duration ?? Duration.zero;
-    var target = current + Duration(seconds: seconds);
-    if (target < Duration.zero) target = Duration.zero;
-    if (duration > Duration.zero && target > duration) target = duration;
-    await player.seek(target);
-  }
-
-  Future<void> _pickRandomOrNextSurah({bool random = false}) async {
-    if (_surahs.isEmpty || _selectedSurah == null) return;
-    await _flushListeningMinutes();
-    Surah nextSurah;
-    if (random) {
-      nextSurah = _surahs[Random().nextInt(_surahs.length)];
-    } else {
-      final idx = _surahs.indexWhere((s) => s.number == _selectedSurah!.number);
-      final nextIdx = (idx + 1) % _surahs.length;
-      nextSurah = _surahs[nextIdx];
-    }
-    setState(() {
-      _selectedSurah = nextSurah;
-      _statusMessage = '';
-    });
-    await _checkDownloaded();
-    await _togglePlay();
-  }
-
-  Future<void> _downloadCurrentSurah() async {
-    if (_selectedSurah == null) return;
-    setState(() {
-      _isDownloading = true;
-      _statusMessage = 'جاري تنزيل السورة للاستماع دون اتصال...';
-    });
+  Future<void> _download() async {
+    final s = _surah;
+    if (s == null) return;
+    setState(() => _downloading = true);
     try {
-      await _audio.downloadSurah(_selectedReciter.code, _selectedSurah!.number);
-      if (!mounted) return;
-      setState(() {
-        _isDownloading = false;
-        _isDownloaded = true;
-        _statusMessage = 'تم التنزيل بنجاح • متاحة بدون إنترنت';
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isDownloading = false;
-        _statusMessage = 'تعذر التنزيل: $e';
-      });
+      await _audio.downloadSurah(_reciterCode, s.number);
+      if (mounted) setState(() { _downloading = false; _downloaded = true; });
+    } catch (_) {
+      if (mounted) setState(() => _downloading = false);
     }
   }
 
@@ -167,279 +108,143 @@ class _AudioPlayerPageState extends State<AudioPlayerPage> {
   }
 
   @override
-  void dispose() {
-    _flushListeningMinutes();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surahName = _selectedSurah?.name ?? 'جاري التحميل...';
-
     return Scaffold(
-      appBar: AppBar(title: const Text('مشغل التلاوة')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Column(
         children: [
-          // بطاقة المشغل الرئيسية
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: AppTheme.ornateFrame(isDark: isDark),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          IslamicCurvedHeader(
+            title: 'مشغل التلاوة',
+            subtitle: 'الاستماع الحقيقي: ${StorageService.listeningMinutes} دقيقة',
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(14),
               children: [
-                Text(
-                  surahName,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${_selectedReciter.name} • ${_selectedReciter.narration}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.gold, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-
-                // موجات صوت تفاعلية
-                StreamBuilder<PlayerState>(
-                  stream: _audio.player.playerStateStream,
-                  builder: (context, snap) {
-                    final playing = snap.data?.playing ?? false;
-                    return SizedBox(
-                      height: 44,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(18, (i) {
-                          final h = playing
-                              ? (12 + ((i * 11) % 28)).toDouble()
-                              : (8 + ((i * 5) % 10)).toDouble();
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            width: 5,
-                            height: h,
-                            decoration: BoxDecoration(
-                              color: playing
-                                  ? AppTheme.gold
-                                  : AppTheme.gold.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: AppTheme.emeraldCardDecoration,
+                  child: Column(
+                    children: [
+                      const Icon(Icons.headphones_rounded, size: 46, color: AppTheme.lightGold),
+                      const SizedBox(height: 8),
+                      Text(_surah?.name ?? 'اختر سورة', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      Text('${_reciter.name} • ${_reciter.narration}', style: const TextStyle(color: AppTheme.lightGold, fontSize: 13)),
+                      const GoldOrnamentDivider(),
+                      StreamBuilder<Duration>(
+                        stream: _audio.player.positionStream,
+                        builder: (_, s) {
+                          final pos = s.data ?? Duration.zero;
+                          final dur = _audio.player.duration ?? Duration.zero;
+                          final max = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
+                          return Column(
+                            children: [
+                              Slider(
+                                activeColor: AppTheme.lightGold,
+                                inactiveColor: Colors.white24,
+                                value: dur.inMilliseconds > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0,
+                                max: max,
+                                onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round())),
+                              ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [Text(_fmt(pos), style: const TextStyle(color: Colors.white70)), Text(_fmt(dur), style: const TextStyle(color: Colors.white70))],
+                              ),
+                            ],
                           );
-                        }),
+                        },
                       ),
-                    );
-                  },
-                ),
-
-                // شريط التقدم والوقت
-                StreamBuilder<Duration>(
-                  stream: _audio.player.positionStream,
-                  builder: (context, snap) {
-                    final pos = snap.data ?? Duration.zero;
-                    final dur = _audio.player.duration ?? Duration.zero;
-                    final maxMs = dur.inMilliseconds > 0
-                        ? dur.inMilliseconds.toDouble()
-                        : 1.0;
-                    final valMs = pos.inMilliseconds
-                        .clamp(0, dur.inMilliseconds)
-                        .toDouble();
-                    return Column(
-                      children: [
-                        Slider(
-                          activeColor: AppTheme.gold,
-                          value: dur.inMilliseconds > 0 ? valMs : 0,
-                          max: maxMs,
-                          onChanged: (v) => _audio.player.seek(
-                            Duration(milliseconds: v.round()),
-                          ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(_fmt(pos), style: const TextStyle(fontSize: 12)),
-                            Text(_fmt(dur), style: const TextStyle(fontSize: 12)),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 8),
-                // أزرار التحكم: تكرار / رجوع 10ث / تشغيل / تقديم 10ث / عشوائي
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton(
-                      tooltip: 'تكرار السورة',
-                      icon: Icon(
-                        Icons.repeat_rounded,
-                        color: _loop ? AppTheme.gold : Colors.grey,
-                      ),
-                      onPressed: () async {
-                        setState(() => _loop = !_loop);
-                        await _audio.player.setLoopMode(
-                          _loop ? LoopMode.one : LoopMode.off,
-                        );
-                      },
-                    ),
-                    IconButton(
-                      tooltip: 'رجوع 10 ثوانٍ',
-                      icon: const Icon(Icons.replay_10_rounded, size: 30),
-                      onPressed: () => _seekBy(-10),
-                    ),
-                    StreamBuilder<PlayerState>(
-                      stream: _audio.player.playerStateStream,
-                      builder: (context, snap) {
-                        final playing = snap.data?.playing ?? false;
-                        return CircleAvatar(
-                          radius: 30,
-                          backgroundColor: AppTheme.primaryGreen,
-                          child: IconButton(
-                            iconSize: 32,
-                            icon: Icon(
-                              playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: AppTheme.lightGold,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(icon: const Icon(Icons.skip_previous, color: Colors.white, size: 32), onPressed: () => _stepSurah(-1)),
+                          const SizedBox(width: 12),
+                          CircleAvatar(
+                            radius: 30,
+                            backgroundColor: AppTheme.gold,
+                            child: StreamBuilder<PlayerState>(
+                              stream: _audio.player.playerStateStream,
+                              builder: (_, s) => IconButton(
+                                icon: Icon((s.data?.playing ?? false) ? Icons.pause : Icons.play_arrow, color: AppTheme.primaryGreen, size: 34),
+                                onPressed: _togglePlay,
+                              ),
                             ),
-                            onPressed: _togglePlay,
                           ),
-                        );
-                      },
-                    ),
-                    IconButton(
-                      tooltip: 'تقديم 10 ثوانٍ',
-                      icon: const Icon(Icons.forward_10_rounded, size: 30),
-                      onPressed: () => _seekBy(10),
-                    ),
-                    IconButton(
-                      tooltip: 'تشغيل عشوائي',
-                      icon: Icon(
-                        Icons.shuffle_rounded,
-                        color: _shuffle ? AppTheme.gold : Colors.grey,
+                          const SizedBox(width: 12),
+                          IconButton(icon: const Icon(Icons.skip_next, color: Colors.white, size: 32), onPressed: () => _stepSurah(1)),
+                        ],
                       ),
-                      onPressed: () {
-                        setState(() => _shuffle = !_shuffle);
-                        _pickRandomOrNextSurah(random: _shuffle);
-                      },
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-
-                const SizedBox(height: 14),
-                ElevatedButton.icon(
-                  onPressed: _isDownloading ? null : _downloadCurrentSurah,
-                  icon: _isDownloading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: AppTheme.ornateFrame(isDark: isDark),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: _reciterCode, isExpanded: true,
+                        decoration: InputDecoration(labelText: 'القارئ', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                        items: kReciters.map((r) => DropdownMenuItem(value: r.code, child: Text('${r.name} • ${r.narration}'))).toList(),
+                        onChanged: (v) async {
+                          if (v == null) return;
+                          setState(() => _reciterCode = v);
+                          await StorageService.setReciterCode(v);
+                          if (_surah != null) _checkDownload(_surah!.number);
+                          widget.onSettingsChanged?.call();
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<int>(
+                        initialValue: _surah?.number, isExpanded: true,
+                        decoration: InputDecoration(labelText: 'السورة', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                        items: _surahs.map((s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}'))).toList(),
+                        onChanged: (n) {
+                          if (n == null) return;
+                          final found = _surahs.firstWhere((item) => item.number == n);
+                          setState(() => _surah = found);
+                          _checkDownload(found.number);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8, runSpacing: 8,
+                        children: [
+                          FilterChip(label: const Text('تكرار السورة'), selected: _loopSurah, onSelected: (v) => setState(() => _loopSurah = v)),
+                          DropdownButton<double>(
+                            value: _speed,
+                            items: const [0.75, 1.0, 1.25, 1.5].map((x) => DropdownMenuItem(value: x, child: Text('السرعة ${x}x'))).toList(),
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setState(() => _speed = v);
+                              _audio.player.setSpeed(v);
+                            },
                           ),
-                        )
-                      : Icon(
-                          _isDownloaded
-                              ? Icons.offline_pin_rounded
-                              : Icons.download_rounded,
-                        ),
-                  label: Text(
-                    _isDownloaded
-                        ? 'محمّلة للاستماع دون اتصال'
-                        : 'تنزيل للاستماع دون اتصال',
+                          ElevatedButton.icon(
+                            onPressed: _downloading ? null : _download,
+                            icon: Icon(_downloaded ? Icons.offline_pin : Icons.download),
+                            label: Text(_downloaded ? 'محمّلة' : 'تحميل'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                if (_statusMessage.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _statusMessage,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppTheme.gold, fontSize: 12),
-                  ),
-                ],
               ],
             ),
           ),
-
-          const SizedBox(height: 16),
-          // اختيار السورة
-          if (_surahs.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: AppTheme.ornateFrame(isDark: isDark),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: _selectedSurah?.number,
-                  items: _surahs
-                      .map(
-                        (s) => DropdownMenuItem<int>(
-                          value: s.number,
-                          child: Text('${s.number}. ${s.name}'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (num) async {
-                    if (num == null) return;
-                    final s = _surahs.firstWhere((item) => item.number == num);
-                    setState(() {
-                      _selectedSurah = s;
-                      _statusMessage = '';
-                    });
-                    await _checkDownloaded();
-                  },
-                ),
-              ),
-            ),
-
-          const SizedBox(height: 16),
-          // قائمة 30 قارئاً: الاسم + الصورة + الرواية
-          Text(
-            'قائمة القراء (${kReciters.length})',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-          const SizedBox(height: 8),
-          ...kReciters.map((reciter) {
-            final selected = reciter.code == _selectedReciter.code;
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              decoration: AppTheme.ornateFrame(isDark: isDark),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor:
-                      selected ? AppTheme.gold : AppTheme.primaryGreen,
-                  child: Text(
-                    reciter.avatar,
-                    style: TextStyle(
-                      color: selected ? AppTheme.darkGreen : AppTheme.lightGold,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  reciter.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(reciter.narration),
-                trailing: selected
-                    ? const Icon(Icons.check_circle, color: AppTheme.gold)
-                    : null,
-                onTap: () async {
-                  setState(() {
-                    _selectedReciter = reciter;
-                    _statusMessage = '';
-                  });
-                  await StorageService.setReciterCode(reciter.code);
-                  await _checkDownloaded();
-                },
-              ),
-            );
-          }),
         ],
       ),
     );
+  }
+
+  void _stepSurah(int delta) {
+    if (_surahs.isEmpty || _surah == null) return;
+    final idx = _surahs.indexWhere((s) => s.number == _surah!.number);
+    final next = _surahs[(idx + delta).clamp(0, _surahs.length - 1)];
+    setState(() => _surah = next);
+    _checkDownload(next.number);
   }
 }
