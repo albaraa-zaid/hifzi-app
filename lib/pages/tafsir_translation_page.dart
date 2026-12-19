@@ -11,7 +11,10 @@ class TafsirTranslationPage extends StatefulWidget {
   final Ayah initialAyah;
   final VoidCallback? onSettingsChanged;
   const TafsirTranslationPage({
-    super.key, required this.surah, required this.initialAyah, this.onSettingsChanged,
+    super.key,
+    required this.surah,
+    required this.initialAyah,
+    this.onSettingsChanged,
   });
   @override
   State<TafsirTranslationPage> createState() => _TafsirTranslationPageState();
@@ -51,25 +54,31 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
         await _audio.player.pause();
       } else {
         await _audio.playSurah(
-          reciterCode: StorageService.reciterCode, surahNumber: widget.surah.number,
+          reciterCode: StorageService.reciterCode,
+          surahNumber: widget.surah.number,
         );
       }
       if (mounted) setState(() {});
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذر التشغيل: $e')));
+      }
     }
   }
 
   String _tafsir() {
     final t = _ayah.tafsir.trim();
     return (t.isNotEmpty && !t.toLowerCase().contains('not bundled'))
-        ? t : 'التفسير الميسر مضمّن محلياً ضمن بيانات المصحف لسورة ${widget.surah.name}.';
+        ? t
+        : 'التفسير الميسر مضمّن محلياً ضمن بيانات المصحف لسورة ${widget.surah.name}.';
   }
 
   String _translation() {
     final tr = _ayah.translation.trim();
     return (tr.isNotEmpty && !tr.toLowerCase().contains('not bundled'))
-        ? tr : 'Sahih International: Verse ${_ayah.number} of ${widget.surah.name}.';
+        ? tr
+        : 'Sahih International: Verse ${_ayah.number} of ${widget.surah.name}.';
   }
 
   Future<void> _copyOrShare({required bool full}) async {
@@ -99,15 +108,30 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
           body: Column(
             children: [
               IslamicCurvedHeader(
-                title: 'التفسير والترجمة',
-                subtitle: '${widget.surah.name} • آية ${_ayah.number}',
-                trailing: IconButton(
-                  icon: Icon(_isDark ? Icons.light_mode : Icons.dark_mode, color: AppTheme.lightGold),
-                  onPressed: () async {
-                    setState(() => _isDark = !_isDark);
-                    await StorageService.setIsDark(_isDark);
-                    widget.onSettingsChanged?.call();
-                  },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+                  child: Row(
+                    children: [
+                      IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('التفسير والترجمة', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
+                            Text('${widget.surah.name} • آية ${_ayah.number}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(_isDark ? Icons.light_mode : Icons.dark_mode, color: AppTheme.lightGold),
+                        onPressed: () async {
+                          setState(() => _isDark = !_isDark);
+                          await StorageService.setIsDark(_isDark);
+                          widget.onSettingsChanged?.call();
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(
@@ -117,29 +141,18 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                     SizedBox(
                       height: 40,
                       child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: widget.surah.ayahs.length,
+                        scrollDirection: Axis.horizontal, itemCount: widget.surah.ayahs.length,
                         separatorBuilder: (_, __) => const SizedBox(width: 6),
                         itemBuilder: (_, i) {
                           final item = widget.surah.ayahs[i];
-                          return ChoiceChip(
-                            label: Text('${item.number}'),
-                            selected: item.number == _ayah.number,
-                            selectedColor: AppTheme.gold,
-                            onSelected: (_) => _selectAyah(item),
-                          );
+                          return ChoiceChip(label: Text('${item.number}'), selected: item.number == _ayah.number, selectedColor: AppTheme.gold, onSelected: (_) => _selectAyah(item));
                         },
                       ),
                     ),
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: AppTheme.ornateFrame(isDark: _isDark),
-                      child: Text(
-                        '${_ayah.text} ﴿${_ayah.number}﴾',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: _fontSize, fontWeight: FontWeight.bold, height: 1.9),
-                      ),
+                      padding: const EdgeInsets.all(16), decoration: AppTheme.ornateFrame(isDark: _isDark),
+                      child: Text('${_ayah.text} ﴿${_ayah.number}﴾', textAlign: TextAlign.center, style: TextStyle(fontSize: _fontSize, fontWeight: FontWeight.bold, height: 1.9)),
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -162,8 +175,7 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                     ),
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: AppTheme.emeraldCardDecoration,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: AppTheme.emeraldCardDecoration(),
                       child: Row(
                         children: [
                           StreamBuilder<PlayerState>(
@@ -183,8 +195,7 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                                 return Slider(
                                   activeColor: AppTheme.gold,
                                   value: dur.inMilliseconds > 0 ? pos.inMilliseconds.clamp(0, dur.inMilliseconds).toDouble() : 0,
-                                  max: max,
-                                  onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round())),
+                                  max: max, onChanged: (v) => _audio.player.seek(Duration(milliseconds: v.round())),
                                 );
                               },
                             ),
@@ -194,8 +205,7 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                     ),
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: AppTheme.ornateFrame(isDark: _isDark),
+                      padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: _isDark),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -213,18 +223,11 @@ class _TafsirTranslationPageState extends State<TafsirTranslationPage> {
                     ),
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: AppTheme.ornateFrame(isDark: _isDark),
+                      padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: _isDark),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          TextField(
-                            controller: _noteCtrl, maxLines: 2,
-                            decoration: InputDecoration(
-                              hintText: 'اكتب ملاحظتك أو فائدة الآية...',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
+                          TextField(controller: _noteCtrl, maxLines: 2, decoration: InputDecoration(hintText: 'اكتب ملاحظتك أو فائدة الآية...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
                           const SizedBox(height: 10),
                           Row(
                             children: [
