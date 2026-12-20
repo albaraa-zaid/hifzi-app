@@ -1,138 +1,273 @@
 import 'package:flutter/material.dart';
-import '../services/reciters_data.dart';
+import '../services/audio_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 
 class SettingsPage extends StatefulWidget {
-  final VoidCallback? onSettingsChanged;
-  const SettingsPage({super.key, this.onSettingsChanged});
+  final String userName;
+  final bool isDark;
+  final double fontSize;
+  final int dailyGoal;
+  final String reciterId;
+  final VoidCallback onSettingsChanged;
+
+  const SettingsPage({
+    super.key,
+    required this.userName,
+    required this.isDark,
+    required this.fontSize,
+    required this.dailyGoal,
+    required this.reciterId,
+    required this.onSettingsChanged,
+  });
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late bool _isDark;
-  late double _fontSize;
-  late String _reciterCode;
-  late int _dailyGoal;
+  late final TextEditingController _nameCtrl;
+  late bool _dark;
+  late double _font;
+  late int _goal;
+  late String _reciter;
 
   @override
   void initState() {
     super.initState();
-    _isDark = StorageService.isDark;
-    _fontSize = StorageService.fontSize;
-    _reciterCode = StorageService.reciterCode;
-    _dailyGoal = StorageService.dailyGoal;
+    _nameCtrl = TextEditingController(text: widget.userName);
+    _dark = widget.isDark;
+    _font = widget.fontSize;
+    _goal = widget.dailyGoal;
+    _reciter = widget.reciterId;
   }
 
-  Future<void> _notify() async {
-    if (mounted) setState(() {});
-    widget.onSettingsChanged?.call();
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
   }
 
-  Future<void> _resetData() async {
-    final ok = await showDialog<bool>(
+  Future<void> _saveName() async {
+    await StorageService.setUserName(_nameCtrl.text);
+    widget.onSettingsChanged();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم حفظ الاسم.')),
+    );
+  }
+
+  Future<void> _resetProgress() async {
+    final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('إعادة ضبط البيانات'),
-        content: const Text('سيتم مسح سجل الحفظ والنقاط والملاحظات.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
-        ],
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إعادة ضبط سجل الحفظ'),
+          content: const Text(
+            'سيتم تصفير الآيات المحفوظة والمفضلة والملاحظات ودقائق الاستماع والسلسلة إلى الصفر.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('تأكيد الضبط'),
+            ),
+          ],
+        ),
       ),
     );
-    if (ok != true) return;
-    await StorageService.resetAllData();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت إعادة ضبط التقدم')));
-    await _notify();
+
+    if (confirm == true) {
+      await StorageService.resetProgressOnly();
+      widget.onSettingsChanged();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تصفير السجل الحقيقي بالكامل.')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
+    final cardBg = _dark ? AppTheme.cardDark : Colors.white;
+    final textColor = _dark ? AppTheme.inkDark : AppTheme.inkLight;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
-          IslamicCurvedHeader(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-              child: Row(
-                children: [
-                  if (Navigator.of(context).canPop())
-                    IconButton(icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.lightGold), onPressed: () => Navigator.of(context).maybePop()),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('الإعدادات', style: TextStyle(color: AppTheme.lightGold, fontSize: 20, fontWeight: FontWeight.bold)),
-                        Text('تخصيص المصحف والصوت والهدف اليومي', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                      ],
-                    ),
+          // الاسم الشخصي
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'الاسم الشخصي',
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'اكتب اسمك هنا',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.emerald,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: _saveName,
+                      child: const Text('حفظ'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(14),
+
+          const SizedBox(height: 12),
+
+          // المظهر وحجم الخط
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: _isDark),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SwitchListTile(
-                        title: const Text('الوضع الليلي'), subtitle: const Text('تبديل بين الورقي والزمردي الداكن'),
-                        activeThumbColor: AppTheme.gold, value: _isDark,
-                        onChanged: (v) async { setState(() => _isDark = v); await StorageService.setIsDark(v); await _notify(); },
-                      ),
-                      const GoldOrnamentDivider(),
-                      Text('حجم خط المصحف: ${_fontSize.round()}'),
-                      Slider(
-                        min: 20, max: 40, divisions: 10, activeColor: AppTheme.gold, value: _fontSize.clamp(20, 40),
-                        onChanged: (v) => setState(() => _fontSize = v),
-                        onChangeEnd: (v) async { await StorageService.setFontSize(v); await _notify(); },
-                      ),
-                    ],
-                  ),
+                SwitchListTile(
+                  title: const Text('الوضع الليلي'),
+                  subtitle: const Text('تبديل بين الورقي والزمردي الداكن'),
+                  value: _dark,
+                  onChanged: (v) async {
+                    setState(() => _dark = v);
+                    await StorageService.setDarkMode(v);
+                    widget.onSettingsChanged();
+                  },
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14), decoration: AppTheme.ornateFrame(isDark: _isDark),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        value: _reciterCode, isExpanded: true,
-                        decoration: InputDecoration(labelText: 'القارئ المفضل', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
-                        items: kReciters.map((r) => DropdownMenuItem(value: r.code, child: Text('${r.name} • ${r.narration}'))).toList(),
-                        onChanged: (v) async { if (v != null) { setState(() => _reciterCode = v); await StorageService.setReciterCode(v); await _notify(); } },
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int>(
-                        value: _dailyGoal,
-                        decoration: InputDecoration(labelText: 'الهدف اليومي (آيات)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
-                        items: [3, 5, 10, 15, 20, 30].map((g) => DropdownMenuItem(value: g, child: Text('$g آيات يومياً'))).toList(),
-                        onChanged: (v) async { if (v != null) { setState(() => _dailyGoal = v); await StorageService.setDailyGoal(v); await _notify(); } },
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 6),
+                Text('حجم خط المصحف: ${_font.round()}'),
+                Slider(
+                  min: 20,
+                  max: 40,
+                  divisions: 10,
+                  value: _font,
+                  activeColor: AppTheme.gold,
+                  onChanged: (v) => setState(() => _font = v),
+                  onChangeEnd: (v) async {
+                    await StorageService.setFontSize(v);
+                    widget.onSettingsChanged();
+                  },
                 ),
-                const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(14), decoration: AppTheme.emeraldCardDecoration(),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.restore, color: AppTheme.lightGold),
-                      const SizedBox(width: 10),
-                      const Expanded(child: Text('إعادة ضبط سجل الحفظ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-                      ElevatedButton(onPressed: _resetData, child: const Text('ضبط')),
-                    ],
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.emerald.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: _font, color: textColor),
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // القارئ والهدف اليومي
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: _reciter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'القارئ المفضل',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: AudioService.reciters
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r.id,
+                          child: Text('${r.name} • ${r.riwaya}'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) async {
+                    if (v == null) return;
+                    setState(() => _reciter = v);
+                    await StorageService.setReciterId(v);
+                    widget.onSettingsChanged();
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _goal,
+                  decoration: const InputDecoration(
+                    labelText: 'الهدف اليومي (آيات)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [3, 5, 10, 15, 20]
+                      .map((g) => DropdownMenuItem(value: g, child: Text('$g آيات يومياً')))
+                      .toList(),
+                  onChanged: (v) async {
+                    if (v == null) return;
+                    setState(() => _goal = v);
+                    await StorageService.setDailyGoal(v);
+                    widget.onSettingsChanged();
+                  },
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // إعادة ضبط سجل الحفظ
+          SizedBox(
+            height: 50,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+                side: const BorderSide(color: Colors.redAccent),
+              ),
+              onPressed: _resetProgress,
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('إعادة ضبط سجل الحفظ'),
             ),
           ),
         ],
