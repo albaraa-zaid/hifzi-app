@@ -16,15 +16,22 @@ class Ayah {
     final parsedNumber =
         rawNumber is int ? rawNumber : int.tryParse(rawNumber.toString()) ?? 0;
 
+    final rawTafsir = json['tafsir'];
+    final tafsirText = (rawTafsir != null && rawTafsir.toString().trim().isNotEmpty)
+        ? rawTafsir.toString().trim()
+        : 'التفسير الميسر غير مضمن في ملف quran-uthmani.json الأساسي؛ يُعرض النص العثماني محلياً بالكامل.';
+
+    final rawTranslation = json['translation'];
+    final translationText =
+        (rawTranslation != null && rawTranslation.toString().trim().isNotEmpty)
+            ? rawTranslation.toString().trim()
+            : 'Sahih International translation is not bundled inside quran-uthmani.json.';
+
     return Ayah(
       number: parsedNumber,
       text: (json['text'] ?? '').toString(),
-      tafsir: (json['tafsir'] ??
-              'التفسير الميسر غير مضمن في ملف quran-uthmani.json الأساسي؛ يُعرض النص العثماني محلياً بالكامل.')
-          .toString(),
-      translation: (json['translation'] ??
-              'Sahih International translation is not bundled inside quran-uthmani.json.')
-          .toString(),
+      tafsir: tafsirText,
+      translation: translationText,
     );
   }
 }
@@ -50,14 +57,19 @@ class Surah {
         rawNumber is int ? rawNumber : int.tryParse(rawNumber.toString()) ?? 0;
     final rawAyahs = (json['ayahs'] as List?) ?? const [];
 
+    final parsedAyahs = <Ayah>[];
+    for (final item in rawAyahs) {
+      if (item is Map) {
+        parsedAyahs.add(Ayah.fromJson(Map<String, dynamic>.from(item)));
+      }
+    }
+
     return Surah(
       number: parsedNumber,
       name: (json['name'] ?? '').toString(),
       englishName: (json['englishName'] ?? '').toString(),
       revelationType: (json['revelationType'] ?? 'Meccan').toString(),
-      ayahs: rawAyahs
-          .map((e) => Ayah.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
+      ayahs: parsedAyahs,
     );
   }
 }
