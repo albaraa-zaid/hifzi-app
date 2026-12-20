@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import '../models/surah_model.dart';
 
 class QuranService {
@@ -11,90 +15,96 @@ class QuranService {
     lastError = null;
   }
 
+  static Future<File> _localCacheFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/quran_cache.json');
+  }
+
+  static List<Surah> _parseSurahsFromJsonString(String rawJson) {
+    final decoded = json.decode(rawJson);
+    List<dynamic> rawSurahs = const [];
+
+    if (decoded is Map) {
+      final map = Map<String, dynamic>.from(decoded);
+      final data = map['data'];
+      if (data is Map && data['surahs'] is List) {
+        rawSurahs = data['surahs'] as List;
+      } else if (map['surahs'] is List) {
+        rawSurahs = map['surahs'] as List;
+      }
+    } else if (decoded is List) {
+      rawSurahs = decoded;
+    }
+
+    final result = <Surah>[];
+    for (final item in rawSurahs) {
+      if (item is Map) {
+        result.add(Surah.fromJson(Map<String, dynamic>.from(item)));
+      }
+    }
+
+    if (result.isEmpty) {
+      throw const FormatException('بيانات المصحف فارغة أو غير صالحة');
+    }
+    return result;
+  }
+
   static Future<List<Surah>> loadQuran({bool forceReload = false}) async {
     if (!forceReload && _cachedSurahs != null && _cachedSurahs!.isNotEmpty) {
       return _cachedSurahs!;
     }
 
     lastError = null;
+    final errors = <String>[];
 
+    // 1) المحاولة من الأصول المدمجة داخل التطبيق
     try {
-      final quranString = await rootBundle.loadString('assets/quran.json');
-      final decodedQuran = json.decode(quranString);
-      if (decodedQuran is! Map<String, dynamic>) {
-        throw const FormatException('صيغة ملف المصحف غير متوقعة');
-      }
-
-      final dataMap = decodedQuran['data'];
-      final List<dynamic> rawSurahs = dataMap is Map<String, dynamic>
-          ? (dataMap['surahs'] as List<dynamic>? ?? const [])
-          : (decodedQuran['surahs'] as List<dynamic>? ?? const []);
-
-      if (rawSurahs.isEmpty) {
-        throw const FormatException('ملف المصحف لا يحتوي على سور');
-      }
-
-      List<dynamic> tafsirSurahs = const [];
-      try {
-        final tafsirString = await rootBundle.loadString('assets/tafsir.json');
-        final decodedTafsir = json.decode(tafsirString);
-        if (decodedTafsir is Map<String, dynamic>) {
-          final tData = decodedTafsir['data'];
-          tafsirSurahs = tData is Map<String, dynamic>
-              ? (tData['surahs'] as List<dynamic>? ?? const [])
-              : (decodedTafsir['surahs'] as List<dynamic>? ?? const []);
-        }
-      } catch (_) {
-        tafsirSurahs = const [];
-      }
-
-      final result = <Surah>[];
-
-      for (int sIdx = 0; sIdx < rawSurahs.length; sIdx++) {
-        final rawSurah = rawSurahs[sIdx];
-        if (rawSurah is! Map) continue;
-
-        final surahMap = Map<String, dynamic>.from(rawSurah);
-        final rawAyahs = (surahMap['ayahs'] as List?) ?? const [];
-
-List<dynamic> tafsirAyahs = const [];
-if (sIdx < tafsirSurahs.length && tafsirSurahs[sIdx] is Map) {
-  final tSurah = Map<String, dynamic>.from(tafsirSurahs[sIdx] as Map);
-  tafsirAyahs = (tSurah['ayahs'] as List?) ?? const [];
-}
-
-final mergedAyahs = [];
-
-
-        for (int aIdx = 0; aIdx < rawAyahs.length; aIdx++) {
-          final rawAyah = rawAyahs[aIdx];
-          if (rawAyah is! Map) continue;
-
-          final ayahMap = Map<String, dynamic>.from(rawAyah);
-          if (aIdx < tafsirAyahs.length && tafsirAyahs[aIdx] is Map) {
-            final tAyah = Map<String, dynamic>.from(tafsirAyahs[aIdx] as Map);
-            final tText = tAyah['text'];
-            if (tText != null && tText.toString().trim().isNotEmpty) {
-              ayahMap['tafsir'] = tText.toString().trim();
-            }
-          }
-          mergedAyahs.add(ayahMap);
-        }
-
-        surahMap['ayahs'] = mergedAyahs;
-        result.add(Surah.fromJson(surahMap));
-      }
-
-      if (result.isEmpty) {
-        throw const FormatException('تعذر تحويل بيانات السور');
-      }
-
-      _cachedSurahs = result;
-      return result;
+      final assetString = await rootBundle
+          .loadString('assets/quran.json')
+          .timeout(const Duration(seconds: 8));
+      final surahs = _parseSurahsFromJsonString(assetString);
+      _cachedSurahs = surahs;
+      return surahs;
     } catch (e) {
-      lastError = e.toString();
-      rethrow;
+      errors.add('Assets: $e');
     }
+
+    // 2) المحاولة من الكاش المحلي المحفوظ مسبقاً على الجهاز
+    try {
+      final file = await _localCacheFile();
+      if (await file.exists()) {
+        final localString = await file.readAsString();
+        final surahs = _parseSurahsFromJsonString(localString);
+        _cachedSurahs = surahs;
+        return surahs;
+      }
+    } catch (e) {
+      errors.add('Cache: $e');
+    }
+
+    // 3) خطة احتياطية: جلب النص العثماني من مصدر عام وحفظه محلياً
+    try {
+      final uri = Uri.parse('https://api.alquran.cloud/v1/quran/quran-uthmani');
+      final response = await http.get(uri).timeout(const Duration(seconds: 25));
+      if (response.statusCode != 200) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      final body = response.body;
+      final surahs = _parseSurahsFromJsonString(body);
+
+      try {
+        final file = await _localCacheFile();
+        await file.writeAsString(body, flush: true);
+      } catch (_) {}
+
+      _cachedSurahs = surahs;
+      return surahs;
+    } catch (e) {
+      errors.add('Network: $e');
+    }
+
+    lastError = errors.join(' | ');
+    throw StateError('تعذر تحميل المصحف: $lastError');
   }
 
   static List<Surah> get surahs => _cachedSurahs ?? const [];
