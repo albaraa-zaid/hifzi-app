@@ -26,16 +26,42 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.5'
-          channel: stable
+          channel: 'stable'
           cache: true
 
       - name: Download Quran Uthmani & Tafsir JSON
         run: |
           mkdir -p assets
-          curl -fsSL "https://alquran.cloud" -o assets/quran.json
-          curl -fsSL "https://alquran.cloud" -o assets/tafsir.json
-          test -s assets/quran.json
-          test -s assets/tafsir.json
+          curl --retry 3 --retry-delay 2 -fsSL "https://api.alquran.cloud/v1/quran/quran-uthmani" -o assets/quran.json
+          python3 - <<'EOF'
+          import json
+          with open("assets/quran.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          surahs = data.get("data", {}).get("surahs", [])
+          assert len(surahs) == 114, f"Expected 114 surahs, got {len(surahs)}"
+          print(f"Verified assets/quran.json: {len(surahs)} surahs")
+          EOF
+
+          if curl --retry 3 --retry-delay 2 -fsSL "https://api.alquran.cloud/v1/quran/ar.muyassar" -o assets/tafsir.json; then
+            python3 - <<'EOF'
+          import json
+          try:
+              with open("assets/tafsir.json", "r", encoding="utf-8") as f:
+                  data = json.load(f)
+              surahs = data.get("data", {}).get("surahs", [])
+              if len(surahs) != 114:
+                  raise ValueError(f"Expected 114 tafsir surahs, got {len(surahs)}")
+              print(f"Verified assets/tafsir.json: {len(surahs)} surahs")
+          except Exception as e:
+              print(f"Warning: invalid tafsir.json ({e}), writing empty JSON fallback.")
+              with open("assets/tafsir.json", "w", encoding="utf-8") as f:
+                  json.dump({"data": {"surahs": []}}, f)
+          EOF
+          else
+            echo "Warning: tafsir download failed, writing empty JSON fallback."
+            echo '{"data":{"surahs":[]}}' > assets/tafsir.json
+          fi
+          ls -lh assets/quran.json assets/tafsir.json
 
       - name: Setup Custom App Icon from IMG-20261217
         run: |
@@ -93,10 +119,11 @@ jobs:
           python3 - <<'EOF'
           import pathlib
           p = pathlib.Path("android/settings.gradle.kts")
-          t = p.read_text(encoding="utf-8")
-          if "mavenCentral()" not in t:
-              t = t.replace("gradlePluginPortal()", "mavenCentral()\n        google()\n        gradlePluginPortal()")
-          p.write_text(t, encoding="utf-8")
+          if p.exists():
+              t = p.read_text(encoding="utf-8")
+              if "mavenCentral()" not in t:
+                  t = t.replace("gradlePluginPortal()", "mavenCentral()\n        google()\n        gradlePluginPortal()")
+              p.write_text(t, encoding="utf-8")
           EOF
 
       - name: Configure AndroidManifest (App Name & Internet Permission)
@@ -106,9 +133,9 @@ jobs:
           for path in glob.glob("android/app/src/**/AndroidManifest.xml", recursive=True):
               with open(path, "r", encoding="utf-8") as f:
                   content = f.read()
-              
+
               updated = re.sub(r'android:label="[^"]*"', 'android:label="حفظي"', content, count=1)
-              
+
               if 'android.permission.INTERNET' not in updated:
                   permissions = (
                       '    <uses-permission android:name="android.permission.INTERNET"/>\n'
@@ -116,7 +143,7 @@ jobs:
                       '    <application'
                   )
                   updated = updated.replace('<application', permissions, 1)
-                  
+
               if updated != content:
                   with open(path, "w", encoding="utf-8") as f:
                       f.write(updated)
