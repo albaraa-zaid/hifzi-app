@@ -57,13 +57,14 @@ class QuranService {
         final surahMap = Map<String, dynamic>.from(rawSurah);
         final rawAyahs = (surahMap['ayahs'] as List?) ?? const [];
 
-        List<dynamic> tafsirAyahs = const [];
-        if (sIdx < tafsirSurahs.length && tafsirSurahs[sIdx] is Map) {
-          final tSurah = Map<String, dynamic>.from(tafsirSurahs[sIdx] as Map);
-          tafsirAyahs = (tSurah['ayahs'] as List?) ?? const [];
-        }
+List<dynamic> tafsirAyahs = const [];
+if (sIdx < tafsirSurahs.length && tafsirSurahs[sIdx] is Map) {
+  final tSurah = Map<String, dynamic>.from(tafsirSurahs[sIdx] as Map);
+  tafsirAyahs = (tSurah['ayahs'] as List?) ?? const [];
+}
 
-        final List> mergedAyahs = List.empty(growable: true);
+final mergedAyahs = >[];
+
 
         for (int aIdx = 0; aIdx < rawAyahs.length; aIdx++) {
           final rawAyah = rawAyahs[aIdx];
