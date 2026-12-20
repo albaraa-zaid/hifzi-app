@@ -16,23 +16,25 @@ class Ayah {
     final parsedNumber =
         rawNumber is int ? rawNumber : int.tryParse(rawNumber.toString()) ?? 0;
 
-    final rawTafsir = json['tafsir'];
-    final tafsirText =
-        (rawTafsir != null && rawTafsir.toString().trim().isNotEmpty)
-            ? rawTafsir.toString().trim()
-            : 'التفسير الميسر غير مضمن في الملف الأساسي؛ يُعرض النص العثماني.';
-
-    final rawTranslation = json['translation'];
-    final translationText =
-        (rawTranslation != null && rawTranslation.toString().trim().isNotEmpty)
-            ? rawTranslation.toString().trim()
-            : 'Translation is not bundled in the base Quran file.';
-
     return Ayah(
       number: parsedNumber,
       text: (json['text'] ?? '').toString(),
-      tafsir: tafsirText,
-      translation: translationText,
+      tafsir: (json['tafsir'] ?? '').toString().trim(),
+      translation: (json['translation'] ?? '').toString().trim(),
+    );
+  }
+
+  Ayah copyWith({
+    int? number,
+    String? text,
+    String? tafsir,
+    String? translation,
+  }) {
+    return Ayah(
+      number: number ?? this.number,
+      text: text ?? this.text,
+      tafsir: tafsir ?? this.tafsir,
+      translation: translation ?? this.translation,
     );
   }
 }
