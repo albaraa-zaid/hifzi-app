@@ -17,15 +17,16 @@ class Ayah {
         rawNumber is int ? rawNumber : int.tryParse(rawNumber.toString()) ?? 0;
 
     final rawTafsir = json['tafsir'];
-    final tafsirText = (rawTafsir != null && rawTafsir.toString().trim().isNotEmpty)
-        ? rawTafsir.toString().trim()
-        : 'التفسير الميسر غير مضمن في ملف quran-uthmani.json الأساسي؛ يُعرض النص العثماني محلياً بالكامل.';
+    final tafsirText =
+        (rawTafsir != null && rawTafsir.toString().trim().isNotEmpty)
+            ? rawTafsir.toString().trim()
+            : 'التفسير الميسر غير مضمن في الملف الأساسي؛ يُعرض النص العثماني.';
 
     final rawTranslation = json['translation'];
     final translationText =
         (rawTranslation != null && rawTranslation.toString().trim().isNotEmpty)
             ? rawTranslation.toString().trim()
-            : 'Sahih International translation is not bundled inside quran-uthmani.json.';
+            : 'Translation is not bundled in the base Quran file.';
 
     return Ayah(
       number: parsedNumber,
