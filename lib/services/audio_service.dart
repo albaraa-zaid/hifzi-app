@@ -1,165 +1,277 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
+import 'storage_service.dart';
+
+class ReciterInfo {
+  final String id;
+  final String name;
+  final String riwaya;
+  final String everyAyahFolder;
+  final String mp3QuranServer;
+
+  const ReciterInfo({
+    required this.id,
+    required this.name,
+    required this.riwaya,
+    required this.everyAyahFolder,
+    required this.mp3QuranServer,
+  });
+}
 
 class AudioService {
-  static final AudioService _instance = AudioService._internal();
-  factory AudioService() => _instance;
-  AudioService._internal();
+  AudioService._();
+  static final AudioService instance = AudioService._();
 
   final AudioPlayer player = AudioPlayer();
 
-  // خريطة سيرفرات MP3Quran الكاملة والموثوقة للسور الكاملة
-  static const Map<String, String> _mp3QuranUrls = {
-    'ar.alafasy': 'https://mp3quran.net',
-    'ar.abdulbasitmurattal': 'https://mp3quran.net',
-    'ar.abdulbasitmujawwad': 'https://mp3quran.net',
-    'ar.husary': 'https://mp3quran.net',
-    'ar.husarymujawwad': 'https://mp3quran.net',
-    'ar.minshawi': 'https://mp3quran.net',
-    'ar.minshawimujawwad': 'https://mp3quran.net',
-    'ar.mahermuaiqly': 'https://mp3quran.net',
-    'ar.sudais': 'https://mp3quran.net',
-    'ar.shuraym': 'https://mp3quran.net',
-    'ar.ghamadi': 'https://mp3quran.net',
-    'ar.ajamy': 'https://mp3quran.net',
-    'ar.hudhaify': 'https://mp3quran.net',
-    'ar.muhammadayyoub': 'https://mp3quran.net',
-    'ar.muhammadjibreel': 'https://mp3quran.net',
-    'ar.hani': 'https://mp3quran.net',
-    'ar.fares': 'https://mp3quran.net',
-    'ar.dosari': 'https://mp3quran.net',
-    'ar.qatami': 'https://mp3quran.net',
-    'ar.basfar': 'https://mp3quran.net',
-    'ar.juhanee': 'https://mp3quran.net',
-    'ar.shaatree': 'https://mp3quran.net',
-    'ar.rifai': 'https://mp3quran.net',
-    'ar.tablaway': 'https://mp3quran.net',
-    'ar.akhdar': 'https://mp3quran.net',
-    'ar.ayman': 'https://mp3quran.net',
-    'ar.khalefa': 'https://mp3quran.net',
-    'ar.salahbudair': 'https://mp3quran.net',
-    'ar.abdullahbasfar': 'https://mp3quran.net',
-    'ar.warsh': 'https://mp3quran.net',
-  };
+  Timer? _listenAccumulator;
+  int _pendingSeconds = 0;
 
-  // خريطة مجلدات EveryAyah الكاملة للآيات المنفردة والتكرار
-  static const Map<String, String> _everyAyahFolders = {
-    'ar.alafasy': 'Alafasy_128kbps',
-    'ar.abdulbasitmurattal': 'Abdul_Basit_Murattal_192kbps',
-    'ar.abdulbasitmujawwad': 'Abdul_Basit_Mujawwad_128kbps',
-    'ar.husary': 'Husary_128kbps',
-    'ar.husarymujawwad': 'Husary_Mujawwad_128kbps',
-    'ar.minshawi': 'Minshawy_Murattal_128kbps',
-    'ar.minshawimujawwad': 'Minshawy_Mujawwad_192kbps',
-    'ar.mahermuaiqly': 'MaherAlMuaiqly128kbps',
-    'ar.sudais': 'Abdurrahmaan_As-Sudais_192kbps',
-    'ar.shuraym': 'Saood_ash-Shuraym_128kbps',
-    'ar.ghamadi': 'Ghamadi_40kbps',
-    'ar.ajamy': 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net',
-    'ar.hudhaify': 'Hudhaify_128kbps',
-    'ar.muhammadayyoub': 'Muhammad_Ayyoub_128kbps',
-    'ar.muhammadjibreel': 'Muhammad_Jibreel_128kbps',
-    'ar.hani': 'Hani_Rifai_192kbps',
-    'ar.fares': 'Fares_Abbad_64kbps',
-    'ar.dosari': 'Yasser_Ad-Dussary_128kbps',
-    'ar.qatami': 'Nasser_Alqatami_128kbps',
-    'ar.basfar': 'Abdullah_Basfar_192kbps',
-    'ar.juhanee': 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
-    'ar.shaatree': 'Abu_Bakr_Ash-Shaatree_128kbps',
-    'ar.rifai': 'Hani_Rifai_192kbps',
-    'ar.tablaway': 'Mohammad_al_Tablaway_128kbps',
-    'ar.akhdar': 'Ibrahim_Akhdar_32kbps',
-    'ar.ayman': 'Ayman_Sowaid_64kbps',
-    'ar.khalefa': 'khalefa_al_tunaiji_64kbps',
-    'ar.salahbudair': 'Salah_Al_Budair_128kbps',
-    'ar.abdullahbasfar': 'Abdullah_Basfar_192kbps',
-    'ar.warsh': 'warsh/warsh_ibrahim_aldosary_128kbps',
-  };
+  static const List<ReciterInfo> reciters = [
+    ReciterInfo(
+      id: 'ar.alafasy',
+      name: 'مشاري راشد العفاسي',
+      riwaya: 'حفص عن عاصم',
+      everyAyahFolder: 'Alafasy_128kbps',
+      mp3QuranServer: 'https://server8.mp3quran.net/afs',
+    ),
+    ReciterInfo(
+      id: 'ar.abdulbasit',
+      name: 'عبد الباسط عبد الصمد',
+      riwaya: 'حفص عن عاصم • مرتل',
+      everyAyahFolder: 'Abdul_Basit_Murattal_192kbps',
+      mp3QuranServer: 'https://server7.mp3quran.net/basit',
+    ),
+    ReciterInfo(
+      id: 'ar.maher',
+      name: 'ماهر المعيقلي',
+      riwaya: 'حفص عن عاصم',
+      everyAyahFolder: 'Maher_AlMuaiqly_128kbps',
+      mp3QuranServer: 'https://server12.mp3quran.net/maher',
+    ),
+    ReciterInfo(
+      id: 'ar.sudais',
+      name: 'عبد الرحمن السديس',
+      riwaya: 'حفص عن عاصم',
+      everyAyahFolder: 'Sudais_192kbps',
+      mp3QuranServer: 'https://server11.mp3quran.net/sds',
+    ),
+    ReciterInfo(
+      id: 'ar.ghamdi',
+      name: 'سعد الغامدي',
+      riwaya: 'حفص عن عاصم',
+      everyAyahFolder: 'Ghamadi_40kbps',
+      mp3QuranServer: 'https://server7.mp3quran.net/s_gmd',
+    ),
+    ReciterInfo(
+      id: 'ar.dosari',
+      name: 'ياسر الدوسري',
+      riwaya: 'حفص عن عاصم',
+      everyAyahFolder: 'Yasser_Ad-Dussary_128kbps',
+      mp3QuranServer: 'https://server11.mp3quran.net/yasser',
+    ),
+    ReciterInfo(
+      id: 'ar.shatri',
+      name: 'أبو بكر الشاطري',
+      riwaya: 'حفص عن عاصم',
+      everyAyahFolder: 'Abu_Bakr_Ash-Shaatree_128kbps',
+      mp3QuranServer: 'https://server11.mp3quran.net/shatri',
+    ),
+  ];
 
-  String buildSurahAudioUrl(String reciterCode, int surahNumber) {
-    final baseUrl = _mp3QuranUrls[reciterCode] ?? 'https://mp3quran.net';
-    final surahStr = surahNumber.toString().padLeft(3, '0');
-    return '$baseUrl/$surahStr.mp3';
+  static ReciterInfo reciterById(String id) {
+    return reciters.firstWhere(
+      (r) => r.id == id,
+      orElse: () => reciters.first,
+    );
   }
 
-  String buildAyahAudioUrl(String reciterCode, int surahNumber, int ayahNumber) {
-    final folder = _everyAyahFolders[reciterCode] ?? 'Alafasy_128kbps';
-    final surahStr = surahNumber.toString().padLeft(3, '0');
-    final ayahStr = ayahNumber.toString().padLeft(3, '0');
-    return 'https://everyayah.com';
+  static List<String> surahUrls(String reciterId, int surahNumber) {
+    final r = reciterById(reciterId);
+    final s = surahNumber.toString().padLeft(3, '0');
+    return [
+      '${r.mp3QuranServer}/$s.mp3',
+      'https://download.quranicaudio.com/quran/${r.everyAyahFolder.toLowerCase()}/$s.mp3',
+    ];
   }
 
-  Future<File> getLocalSurahFile(String reciterCode, int surahNumber) async {
+  static List<String> ayahUrls(String reciterId, int surahNumber, int ayahNumber) {
+    final r = reciterById(reciterId);
+    final s = surahNumber.toString().padLeft(3, '0');
+    final a = ayahNumber.toString().padLeft(3, '0');
+    return [
+      'https://everyayah.com/data/${r.everyAyahFolder}/$s$a.mp3',
+      'https://cdn.islamic.network/quran/audio/128/${r.id}/$s$a.mp3',
+    ];
+  }
+
+  Future<File> _localSurahFile(String reciterId, int surahNumber) async {
     final dir = await getApplicationDocumentsDirectory();
-    final safeCode = reciterCode.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final folder = Directory('${dir.path}/hifzi_audio/$safeCode');
-    if (!await folder.exists()) {
-      await folder.create(recursive: true);
-    }
-    return File('${folder.path}/$surahNumber.mp3');
+    final s = surahNumber.toString().padLeft(3, '0');
+    return File('${dir.path}/audio/$reciterId/surah_$s.mp3');
   }
 
-  Future<bool> isSurahDownloaded(String reciterCode, int surahNumber) async {
-    final file = await getLocalSurahFile(reciterCode, surahNumber);
-    if (!await file.exists()) return false;
-    final len = await file.length();
-    return len > 2048;
+  Future<bool> isSurahDownloaded(String reciterId, int surahNumber) async {
+    final f = await _localSurahFile(reciterId, surahNumber);
+    return await f.exists() && (await f.length()) > 50000;
   }
 
-  Future<void> downloadSurah(String reciterCode, int surahNumber) async {
-    final url = buildSurahAudioUrl(reciterCode, surahNumber);
-    final response = await http.get(Uri.parse(url));
-    if (response.statusCode != 200 || response.bodyBytes.length < 2048) {
-      throw Exception('تعذر تنزيل الصوت (HTTP ${response.statusCode})');
+  Future<File> downloadSurah({
+    required String reciterId,
+    required int surahNumber,
+    void Function(double progress)? onProgress,
+  }) async {
+    final target = await _localSurahFile(reciterId, surahNumber);
+    await target.parent.create(recursive: true);
+
+    final urls = surahUrls(reciterId, surahNumber);
+    Object? lastError;
+
+    for (final url in urls) {
+      try {
+        final client = http.Client();
+        try {
+          final req = http.Request('GET', Uri.parse(url));
+          final res = await client.send(req).timeout(const Duration(seconds: 30));
+          if (res.statusCode != 200) {
+            lastError = HttpException('HTTP ${res.statusCode}');
+            continue;
+          }
+          final total = res.contentLength ?? 0;
+          int received = 0;
+          final tmp = File('${target.path}.part');
+          final sink = tmp.openWrite();
+
+          await for (final chunk in res.stream) {
+            received += chunk.length;
+            sink.add(chunk);
+            if (total > 0 && onProgress != null) {
+              onProgress((received / total).clamp(0.0, 1.0));
+            }
+          }
+          await sink.flush();
+          await sink.close();
+
+          if (await tmp.length() < 50000) {
+            await tmp.delete();
+            lastError = const FormatException('ملف الصوت غير مكتمل');
+            continue;
+          }
+
+          if (await target.exists()) await target.delete();
+          await tmp.rename(target.path);
+          onProgress?.call(1.0);
+          return target;
+        } finally {
+          client.close();
+        }
+      } catch (e) {
+        lastError = e;
+      }
     }
-    final file = await getLocalSurahFile(reciterCode, surahNumber);
-    await file.writeAsBytes(response.bodyBytes, flush: true);
+
+    throw Exception('تعذر تنزيل السورة: ${lastError ?? 'خطأ غير معروف'}');
   }
 
   Future<void> playSurah({
-    required String reciterCode,
+    required String reciterId,
     required int surahNumber,
     double speed = 1.0,
-    bool loopSurah = false,
+    bool loop = false,
   }) async {
-    await player.stop();
-    await player.setSpeed(speed);
-    await player.setLoopMode(loopSurah ? LoopMode.one : LoopMode.off);
+    await player.setSpeed(speed.clamp(0.5, 2.0));
+    await player.setLoopMode(loop ? LoopMode.one : LoopMode.off);
 
-    final localFile = await getLocalSurahFile(reciterCode, surahNumber);
-    if (await localFile.exists() && await localFile.length() > 2048) {
-      await player.setFilePath(localFile.path);
-    } else {
-      final url = buildSurahAudioUrl(reciterCode, surahNumber);
-      await player.setUrl(url);
-    }
-    await player.play();
-  }
-
-  Future<void> playAyahWithRepeat({
-    required String reciterCode,
-    required int surahNumber,
-    required int ayahNumber,
-    int repeatCount = 1,
-    double speed = 1.0,
-  }) async {
-    final url = buildAyahAudioUrl(reciterCode, surahNumber, ayahNumber);
-    await player.stop();
-    await player.setLoopMode(LoopMode.off);
-    await player.setSpeed(speed);
-    await player.setUrl(url);
-
-    for (int i = 0; i < repeatCount; i++) {
-      await player.seek(Duration.zero);
+    final local = await _localSurahFile(reciterId, surahNumber);
+    if (await local.exists() && (await local.length()) > 50000) {
+      await player.setAudioSource(AudioSource.file(local.path));
+      _startTracking();
       await player.play();
-      await player.playerStateStream.firstWhere(
-        (state) => state.processingState == ProcessingState.completed,
-      );
-      if (i < repeatCount - 1) {
-        await Future.delayed(const Duration(seconds: 1));
+      return;
+    }
+
+    final urls = surahUrls(reciterId, surahNumber);
+    Object? lastErr;
+    for (final url in urls) {
+      try {
+        await player.setAudioSource(AudioSource.uri(Uri.parse(url)));
+        _startTracking();
+        await player.play();
+        return;
+      } catch (e) {
+        lastErr = e;
       }
     }
+    _stopTracking();
+    throw Exception('تعذر تشغيل السورة: ${lastErr ?? 'انقطع الاتصال'}');
+  }
+
+  Future<void> playAyah({
+    required String reciterId,
+    required int surahNumber,
+    required int ayahNumber,
+    double speed = 1.0,
+    int repeatCount = 1,
+  }) async {
+    await player.setSpeed(speed.clamp(0.5, 2.0));
+    final urls = ayahUrls(reciterId, surahNumber, ayahNumber);
+    Object? lastErr;
+
+    for (final url in urls) {
+      try {
+        final single = AudioSource.uri(Uri.parse(url));
+        final count = repeatCount.clamp(1, 20);
+        if (count == 1) {
+          await player.setAudioSource(single);
+        } else {
+          final children = List.generate(count, (_) => single);
+          await player.setAudioSource(ConcatenatingAudioSource(children: children));
+        }
+        _startTracking();
+        await player.play();
+        return;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    _stopTracking();
+    throw Exception('تعذر تشغيل الآية: ${lastErr ?? 'تعذر الوصول للملف'}');
+  }
+
+  void _startTracking() {
+    _listenAccumulator?.cancel();
+    _listenAccumulator = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (player.playing) {
+        _pendingSeconds += 5;
+        if (_pendingSeconds >= 15) {
+          final toSave = _pendingSeconds;
+          _pendingSeconds = 0;
+          await StorageService.addListeningSeconds(toSave);
+        }
+      }
+    });
+  }
+
+  void _stopTracking() {
+    _listenAccumulator?.cancel();
+    _listenAccumulator = null;
+    if (_pendingSeconds > 0) {
+      final toSave = _pendingSeconds;
+      _pendingSeconds = 0;
+      unawaited(StorageService.addListeningSeconds(toSave));
+    }
+  }
+
+  Future<void> pause() async {
+    await player.pause();
+    _stopTracking();
+  }
+
+  Future<void> stop() async {
+    await player.stop();
+    _stopTracking();
   }
 }
