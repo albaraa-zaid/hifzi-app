@@ -1,45 +1,20 @@
 import 'package:flutter/material.dart';
-import 'pages/audio_recitation_test_page.dart';
+import 'models/surah_model.dart';
 import 'pages/home_page.dart';
-import 'pages/mushaf_list_page.dart';
+import 'pages/mushaf_page.dart';
 import 'pages/onboarding_page.dart';
-import 'pages/quizzes_page.dart';
+import 'pages/quiz_and_recitation_page.dart';
+import 'pages/repetition_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/stats_page.dart';
 import 'services/quran_service.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/hifzi_bottom_nav.dart';
+import 'widgets/quran_async_loader.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-
-  Object? initError;
-  try {
-    await StorageService.init();
-  } catch (e) {
-    initError = e;
-  }
-
-  if (initError != null) {
-    runApp(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                'تعذر تهيئة بيانات التطبيق:\n$initError',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return;
-  }
-
   runApp(const HifziApp());
 }
 
@@ -51,167 +26,237 @@ class HifziApp extends StatefulWidget {
 }
 
 class _HifziAppState extends State<HifziApp> {
-  bool _isDark = StorageService.isDark;
-  bool _onboardingDone = StorageService.onboardingDone;
-  bool _quranReady = false;
-  String? _quranError;
+  bool _loadingBoot = true;
+  bool _onboardingDone = false;
+  bool _isDark = false;
+  double _fontSize = 26.0;
+  int _dailyGoal = 5;
+  String _reciterId = 'ar.alafasy';
+  String _userName = '';
 
   @override
   void initState() {
     super.initState();
-    _loadQuranInBackground();
+    _loadPrefs();
   }
 
-  Future<void> _loadQuranInBackground() async {
-    try {
-      await QuranService.loadQuran();
-      if (!mounted) return;
-      setState(() => _quranReady = true);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _quranError = e.toString();
-        _quranReady = true;
-      });
-    }
-  }
+  Future<void> _loadPrefs() async {
+    final done = await StorageService.isOnboardingDone();
+    final dark = await StorageService.getDarkMode();
+    final font = await StorageService.getFontSize();
+    final goal = await StorageService.getDailyGoal();
+    final reciter = await StorageService.getReciterId();
+    final name = await StorageService.getUserName();
 
-  void _refreshApp() {
+    if (!mounted) return;
     setState(() {
-      _isDark = StorageService.isDark;
-      _onboardingDone = StorageService.onboardingDone;
+      _onboardingDone = done;
+      _isDark = dark;
+      _fontSize = font;
+      _dailyGoal = goal;
+      _reciterId = reciter;
+      _userName = name;
+      _loadingBoot = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget homeWidget;
-    if (!_quranReady) {
-      homeWidget = const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppTheme.gold),
-        ),
-      );
-    } else if (_quranError != null && !_onboardingDone) {
-      homeWidget = OnboardingPage(onFinished: _refreshApp);
-    } else {
-      homeWidget = _onboardingDone
-          ? MainShell(onSettingsChanged: _refreshApp)
-          : OnboardingPage(onFinished: _refreshApp);
-    }
-
     return MaterialApp(
       title: 'حفظي - Hifzi',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme(),
+      darkTheme: AppTheme.darkTheme(),
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      builder: (context, child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
-      home: homeWidget,
+      home: _loadingBoot
+          ? const Scaffold(
+              body: Center(
+                child: CircularProgressIndicator(color: AppTheme.gold),
+              ),
+            )
+          : !_onboardingDone
+              ? OnboardingPage(onCompleted: _loadPrefs)
+              : QuranAsyncLoader(
+                  builder: (context, surahs) => HifziShell(
+                    surahs: surahs,
+                    isDark: _isDark,
+                    fontSize: _fontSize,
+                    dailyGoal: _dailyGoal,
+                    reciterId: _reciterId,
+                    userName: _userName,
+                    onPrefsChanged: _loadPrefs,
+                  ),
+                ),
     );
   }
 }
 
-class MainShell extends StatefulWidget {
-  final VoidCallback onSettingsChanged;
-  const MainShell({super.key, required this.onSettingsChanged});
+class HifziShell extends StatefulWidget {
+  final List<Surah> surahs;
+  final bool isDark;
+  final double fontSize;
+  final int dailyGoal;
+  final String reciterId;
+  final String userName;
+  final VoidCallback onPrefsChanged;
+
+  const HifziShell({
+    super.key,
+    required this.surahs,
+    required this.isDark,
+    required this.fontSize,
+    required this.dailyGoal,
+    required this.reciterId,
+    required this.userName,
+    required this.onPrefsChanged,
+  });
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  State<HifziShell> createState() => _HifziShellState();
 }
 
-class _MainShellState extends State<MainShell> {
-  int _currentIndex = 0;
+class _HifziShellState extends State<HifziShell> {
+  int _tabIndex = 0;
+  HomeSummary? _homeSummary;
+  StatsData? _statsData;
+  int _initialSurah = 1;
 
-  void _openTab(int index) {
-    setState(() => _currentIndex = index.clamp(0, 5));
+  @override
+  void initState() {
+    super.initState();
+    _refreshSummaries();
   }
 
-  int get _navBarIndex {
-    if (_currentIndex == 0) return 0; // الرئيسية
-    if (_currentIndex == 1) return 1; // المصحف
-    if (_currentIndex == 4) return 2; // الإحصاءات
-    if (_currentIndex == 5) return 3; // الإعدادات
-    return 0;
+  Future<void> _refreshSummaries() async {
+    final pos = await StorageService.getLastPosition();
+    final home = await loadHomeSummary();
+    final stats = await loadStatsData();
+    if (!mounted) return;
+    setState(() {
+      _initialSurah = pos.surah;
+      _homeSummary = home;
+      _statsData = stats;
+    });
+  }
+
+  void _openRepeat() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => RepetitionPage(
+              surahs: widget.surahs,
+              initialSurah: _initialSurah,
+              reciterId: widget.reciterId,
+              isDark: widget.isDark,
+              fontSize: widget.fontSize,
+              onProgressChanged: _refreshSummaries,
+            ),
+          ),
+        )
+        .then((_) => _refreshSummaries());
+  }
+
+  void _openQuiz({int tab = 0}) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => QuizAndRecitationPage(
+              surahs: widget.surahs,
+              initialTab: tab,
+              reciterId: widget.reciterId,
+              isDark: widget.isDark,
+              onProgressChanged: _refreshSummaries,
+            ),
+          ),
+        )
+        .then((_) => _refreshSummaries());
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final home = _homeSummary ??
+        HomeSummary(
+          userName: widget.userName,
+          streak: 0,
+          dailyGoal: widget.dailyGoal,
+          todaySaved: 0,
+          totalSaved: 0,
+          favoritesCount: 0,
+          lastSurah: _initialSurah,
+          lastAyah: 1,
+        );
+
+    final stats = _statsData ??
+        StatsData(
+          totalSaved: 0,
+          todaySaved: 0,
+          dailyGoal: widget.dailyGoal,
+          activeDays: 0,
+          streak: 0,
+          listeningMinutes: 0,
+          last7DaysMinutes: const [0, 0, 0, 0, 0, 0, 0],
+          favorites: const [],
+          lastQuizScore: 0,
+          quizPoints: 0,
+        );
+
     final pages = [
       HomePage(
-        onNavigateTab: _openTab,
-        onSettingsChanged: widget.onSettingsChanged,
+        surahs: widget.surahs,
+        summary: home,
+        isDark: widget.isDark,
+        onOpenMushaf: () => setState(() => _tabIndex = 1),
+        onOpenRepeat: _openRepeat,
+        onOpenQuiz: () => _openQuiz(tab: 0),
+        onOpenAudioTest: () => _openQuiz(tab: 1),
+        onOpenStats: () => setState(() => _tabIndex = 2),
+        onRefresh: _refreshSummaries,
       ),
-      MushafListPage(
-        onOpenSettings: () => _openTab(5),
+      MushafPage(
+        surahs: widget.surahs,
+        initialSurahNumber: _initialSurah,
+        isDark: widget.isDark,
+        fontSize: widget.fontSize,
+        reciterId: widget.reciterId,
+        onProgressChanged: _refreshSummaries,
       ),
-      const QuizzesPage(),
-      const AudioRecitationTestPage(),
-      const StatsPage(),
+      StatsPage(
+        surahs: widget.surahs,
+        data: stats,
+        isDark: widget.isDark,
+        onOpenRepeat: _openRepeat,
+        onRefresh: _refreshSummaries,
+      ),
       SettingsPage(
-        onSettingsChanged: widget.onSettingsChanged,
+        userName: widget.userName,
+        isDark: widget.isDark,
+        fontSize: widget.fontSize,
+        dailyGoal: widget.dailyGoal,
+        reciterId: widget.reciterId,
+        onSettingsChanged: () {
+          widget.onPrefsChanged();
+          _refreshSummaries();
+        },
       ),
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
+      body: SafeArea(child: pages[_tabIndex]),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: AppTheme.emerald,
+        foregroundColor: Colors.white,
+        onPressed: _openRepeat,
+        child: const Icon(Icons.add_rounded, size: 28),
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: AppTheme.gold.withValues(alpha: 0.35),
-              width: 1,
-            ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-              blurRadius: 12,
-              offset: const Offset(0, -3),
-            ),
-          ],
-        ),
-        child: NavigationBar(
-          height: 68,
-          selectedIndex: _navBarIndex,
-          onDestinationSelected: (navIndex) {
-            if (navIndex == 0) _openTab(0); // الرئيسية
-            if (navIndex == 1) _openTab(1); // المصحف
-            if (navIndex == 2) _openTab(4); // الإحصاءات
-            if (navIndex == 3) _openTab(5); // الإعدادات
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded, color: AppTheme.primaryGreen),
-              label: 'الرئيسية',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book_rounded, color: AppTheme.primaryGreen),
-              label: 'المصحف',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart_rounded, color: AppTheme.primaryGreen),
-              label: 'الإحصاءات',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded, color: AppTheme.primaryGreen),
-              label: 'الإعدادات',
-            ),
-          ],
-        ),
+      bottomNavigationBar: HifziBottomNav(
+        currentIndex: _tabIndex,
+        onSelect: (i) {
+          setState(() => _tabIndex = i);
+          _refreshSummaries();
+        },
+        onCenterTap: _openRepeat,
+        isDark: widget.isDark,
       ),
     );
   }
