@@ -63,7 +63,7 @@ if (sIdx < tafsirSurahs.length && tafsirSurahs[sIdx] is Map) {
   tafsirAyahs = (tSurah['ayahs'] as List?) ?? const [];
 }
 
-final mergedAyahs = >[];
+final mergedAyahs = [];
 
 
         for (int aIdx = 0; aIdx < rawAyahs.length; aIdx++) {
