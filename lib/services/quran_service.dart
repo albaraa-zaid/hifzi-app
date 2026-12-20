@@ -19,7 +19,6 @@ class QuranService {
     lastError = null;
 
     try {
-      // 1. تحميل النص العثماني الأساسي
       final quranString = await rootBundle.loadString('assets/quran.json');
       final decodedQuran = json.decode(quranString);
       if (decodedQuran is! Map<String, dynamic>) {
@@ -35,7 +34,6 @@ class QuranService {
         throw const FormatException('ملف المصحف لا يحتوي على سور');
       }
 
-      // 2. محاولة تحميل التفسير الميسر المحلي ودمجه مع الآيات
       List<dynamic> tafsirSurahs = const [];
       try {
         final tafsirString = await rootBundle.loadString('assets/tafsir.json');
@@ -50,7 +48,7 @@ class QuranService {
         tafsirSurahs = const [];
       }
 
-      final List<Surah> result = [];
+      final result = <Surah>[];
 
       for (int sIdx = 0; sIdx < rawSurahs.length; sIdx++) {
         final rawSurah = rawSurahs[sIdx];
@@ -65,7 +63,7 @@ class QuranService {
           tafsirAyahs = (tSurah['ayahs'] as List?) ?? const [];
         }
 
-        final List> mergedAyahs = [];
+        final mergedAyahs = >[];
         for (int aIdx = 0; aIdx < rawAyahs.length; aIdx++) {
           final rawAyah = rawAyahs[aIdx];
           if (rawAyah is! Map) continue;
