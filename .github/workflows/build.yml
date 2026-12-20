@@ -44,24 +44,20 @@ jobs:
 
           if curl --retry 3 --retry-delay 2 -fsSL "https://api.alquran.cloud/v1/quran/ar.muyassar" -o assets/tafsir.json; then
             python3 - <<'EOF'
-          import json
+          import json, os
           try:
               with open("assets/tafsir.json", "r", encoding="utf-8") as f:
                   data = json.load(f)
               surahs = data.get("data", {}).get("surahs", [])
-              if len(surahs) != 114:
-                  raise ValueError(f"Expected 114 tafsir surahs, got {len(surahs)}")
+              assert len(surahs) == 114, f"Expected 114 tafsir surahs, got {len(surahs)}"
               print(f"Verified assets/tafsir.json: {len(surahs)} surahs")
           except Exception as e:
-              print(f"Warning: invalid tafsir.json ({e}), writing empty JSON fallback.")
-              with open("assets/tafsir.json", "w", encoding="utf-8") as f:
-                  json.dump({"data": {"surahs": []}}, f)
+              print(f"Warning: invalid tafsir.json ({e}), removing invalid file.")
+              if os.path.exists("assets/tafsir.json"):
+                  os.remove("assets/tafsir.json")
           EOF
-          else
-            echo "Warning: tafsir download failed, writing empty JSON fallback."
-            echo '{"data":{"surahs":[]}}' > assets/tafsir.json
           fi
-          ls -lh assets/quran.json assets/tafsir.json
+          ls -lh assets/quran.json assets/tafsir.json 2>/dev/null || true
 
       - name: Setup Custom App Icon from IMG-20261217
         run: |
