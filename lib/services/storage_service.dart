@@ -2,313 +2,348 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class StorageService {
-  static late SharedPreferences _prefs;
+  static const String _keyUserName = 'hifzi_user_name';
+  static const String _keyOnboardingDone = 'hifzi_onboarding_done';
+  static const String _keyDailyGoal = 'hifzi_daily_goal';
+  static const String _keyReciterId = 'hifzi_reciter_id';
+  static const String _keyDarkMode = 'hifzi_dark_mode';
+  static const String _keyFontSize = 'hifzi_font_size';
 
-  static const _kOnboardingDone = 'onboarding_done';
-  static const _kIsDark = 'is_dark';
-  static const _kFontSize = 'font_size';
-  static const _kReciterCode = 'reciter_code';
-  static const _kRemindersEnabled = 'reminders_enabled';
-  static const _kReminderTime = 'reminder_time';
+  // تقدم حقيقي (يبدأ من الصفر دائماً)
+  static const String _keySavedAyahs = 'hifzi_saved_ayahs'; // قائمة "surah:ayah"
+  static const String _keyFavorites = 'hifzi_favorites'; // قائمة "surah:ayah"
+  static const String _keyNotes = 'hifzi_notes_map'; // JSON {"surah:ayah": "note"}
+  static const String _keyActiveDays = 'hifzi_active_days'; // قائمة "YYYY-MM-DD"
+  static const String _keyListeningSeconds = 'hifzi_listening_seconds';
+  static const String _keyDailySecondsMap = 'hifzi_daily_seconds_map'; // JSON {"YYYY-MM-DD": sec}
+  static const String _keyDailySavedMap = 'hifzi_daily_saved_map'; // JSON {"YYYY-MM-DD": count}
+  static const String _keyLastSurah = 'hifzi_last_surah';
+  static const String _keyLastAyah = 'hifzi_last_ayah';
+  static const String _keyLastQuizScore = 'hifzi_last_quiz_score';
+  static const String _keyQuizPoints = 'hifzi_quiz_points';
 
-  static const _kUserName = 'user_name';
-  static const _kDailyGoal = 'daily_goal';
-
-  static const _kMemorizedAyahs = 'memorized_ayahs';
-  static const _kFavorites = 'favorites';
-  static const _kNotes = 'notes';
-  static const _kOpenedSurahs = 'opened_surahs';
-  static const _kPoints = 'points';
-  static const _kStreak = 'streak';
-  static const _kListeningMinutes = 'listening_minutes';
-  static const _kLastSurah = 'last_surah';
-  static const _kFromAyah = 'from_ayah';
-  static const _kToAyah = 'to_ayah';
-  static const _kLastQuizScore = 'last_quiz_score';
-  static const _kLastActiveDay = 'last_active_day';
-  static const _kActiveDays = 'active_days';
-  static const _kDailyActivity = 'daily_activity';
-
-  static Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
-  }
-
-  static String _dayKey(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
+  static String _todayKey([DateTime? dt]) {
+    final now = dt ?? DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
   }
 
-  static Future<void> _recordActivity({
-    int pointsDelta = 0,
-    int minutesDelta = 0,
-    int quizDelta = 0,
-    int ayahsDelta = 0,
-  }) async {
-    final today = _dayKey(DateTime.now());
+  static Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
-    final lastDay = _prefs.getString(_kLastActiveDay);
-    if (lastDay != today) {
-      final yesterday = _dayKey(DateTime.now().subtract(const Duration(days: 1)));
-      final currentStreak = _prefs.getInt(_kStreak) ?? 0;
-      final nextStreak = lastDay == yesterday ? currentStreak + 1 : 1;
-      await _prefs.setInt(_kStreak, nextStreak);
-      await _prefs.setString(_kLastActiveDay, today);
-    }
-
-    final activeDays = _prefs.getStringList(_kActiveDays)?.toSet() ?? <String>{};
-    activeDays.add(today);
-    await _prefs.setStringList(_kActiveDays, activeDays.toList());
-
-    final rawMap = _prefs.getString(_kDailyActivity);
-    Map<String, dynamic> activityMap = {};
-    if (rawMap != null && rawMap.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawMap);
-        if (decoded is Map<String, dynamic>) {
-          activityMap = Map<String, dynamic>.from(decoded);
-        }
-      } catch (_) {
-        activityMap = {};
-      }
-    }
-
-    final existing = activityMap[today] is Map
-        ? Map<String, dynamic>.from(activityMap[today] as Map)
-        : <String, dynamic>{
-            'points': 0,
-            'minutes': 0,
-            'quiz': 0,
-            'ayahs': 0,
-            'actions': 0,
-          };
-
-    existing['points'] = ((existing['points'] as int?) ?? 0) + pointsDelta;
-    existing['minutes'] = ((existing['minutes'] as int?) ?? 0) + minutesDelta;
-    existing['quiz'] = ((existing['quiz'] as int?) ?? 0) + quizDelta;
-    existing['ayahs'] = ((existing['ayahs'] as int?) ?? 0) + ayahsDelta;
-    existing['actions'] = ((existing['actions'] as int?) ?? 0) + 1;
-    activityMap[today] = existing;
-
-    await _prefs.setString(_kDailyActivity, jsonEncode(activityMap));
+  // --- الهوية والإعدادات ---
+  static Future<String> getUserName() async {
+    final p = await _prefs();
+    return (p.getString(_keyUserName) ?? '').trim();
   }
 
-  static Future<void> recordTodayActivity({
-    int pointsDelta = 0,
-    int minutesDelta = 0,
-    int quizDelta = 0,
-    int ayahsDelta = 0,
-  }) async {
-    await _recordActivity(
-      pointsDelta: pointsDelta,
-      minutesDelta: minutesDelta,
-      quizDelta: quizDelta,
-      ayahsDelta: ayahsDelta,
+  static Future<void> setUserName(String name) async {
+    final p = await _prefs();
+    await p.setString(_keyUserName, name.trim());
+  }
+
+  static Future<bool> isOnboardingDone() async {
+    final p = await _prefs();
+    return p.getBool(_keyOnboardingDone) ?? false;
+  }
+
+  static Future<void> setOnboardingDone(bool value) async {
+    final p = await _prefs();
+    await p.setBool(_keyOnboardingDone, value);
+  }
+
+  static Future<int> getDailyGoal() async {
+    final p = await _prefs();
+    final v = p.getInt(_keyDailyGoal) ?? 5;
+    return v <= 0 ? 5 : v;
+  }
+
+  static Future<void> setDailyGoal(int goal) async {
+    final p = await _prefs();
+    await p.setInt(_keyDailyGoal, goal.clamp(1, 100));
+  }
+
+  static Future<String> getReciterId() async {
+    final p = await _prefs();
+    return p.getString(_keyReciterId) ?? 'ar.alafasy';
+  }
+
+  static Future<void> setReciterId(String id) async {
+    final p = await _prefs();
+    await p.setString(_keyReciterId, id);
+  }
+
+  static Future<bool> getDarkMode() async {
+    final p = await _prefs();
+    return p.getBool(_keyDarkMode) ?? false;
+  }
+
+  static Future<void> setDarkMode(bool value) async {
+    final p = await _prefs();
+    await p.setBool(_keyDarkMode, value);
+  }
+
+  static Future<double> getFontSize() async {
+    final p = await _prefs();
+    return (p.getDouble(_keyFontSize) ?? 26.0).clamp(18.0, 44.0);
+  }
+
+  static Future<void> setFontSize(double size) async {
+    final p = await _prefs();
+    await p.setDouble(_keyFontSize, size.clamp(18.0, 44.0));
+  }
+
+  // --- آخر موضع قراءة ---
+  static Future<void> setLastPosition(int surah, int ayah) async {
+    final p = await _prefs();
+    await p.setInt(_keyLastSurah, surah);
+    await p.setInt(_keyLastAyah, ayah);
+  }
+
+  static Future<({int surah, int ayah})> getLastPosition() async {
+    final p = await _prefs();
+    return (
+      surah: p.getInt(_keyLastSurah) ?? 1,
+      ayah: p.getInt(_keyLastAyah) ?? 1,
     );
   }
 
-  static bool get onboardingDone => _prefs.getBool(_kOnboardingDone) ?? false;
-  static Future<void> setOnboardingDone(bool v) => _prefs.setBool(_kOnboardingDone, v);
+  // --- تسجيل يوم نشط فعلي ---
+  static Future<void> _markActiveDay(SharedPreferences p, String day) async {
+    final days = (p.getStringList(_keyActiveDays) ?? <String>[]).toSet();
+    days.add(day);
+    await p.setStringList(_keyActiveDays, days.toList()..sort());
+  }
 
-  static bool get isDark => _prefs.getBool(_kIsDark) ?? false;
-  static Future<void> setIsDark(bool v) => _prefs.setBool(_kIsDark, v);
+  // --- الآيات المحفوظة فعلياً ---
+  static Future<Set<String>> getSavedAyahKeys() async {
+    final p = await _prefs();
+    return (p.getStringList(_keySavedAyahs) ?? const <String>[]).toSet();
+  }
 
-  static double get fontSize => _prefs.getDouble(_kFontSize) ?? 26.0;
-  static Future<void> setFontSize(double v) => _prefs.setDouble(_kFontSize, v);
+  static Future<bool> isAyahSaved(int surah, int ayah) async {
+    final keys = await getSavedAyahKeys();
+    return keys.contains('$surah:$ayah');
+  }
 
-  static String get reciterCode => _prefs.getString(_kReciterCode) ?? 'ar.alafasy';
-  static Future<void> setReciterCode(String v) => _prefs.setString(_kReciterCode, v);
-
-  static bool get remindersEnabled => _prefs.getBool(_kRemindersEnabled) ?? false;
-  static Future<void> setRemindersEnabled(bool v) => _prefs.setBool(_kRemindersEnabled, v);
-
-  static String get reminderTime => _prefs.getString(_kReminderTime) ?? '20:00';
-  static Future<void> setReminderTime(String v) => _prefs.setString(_kReminderTime, v);
-
-  static String get userName => _prefs.getString(_kUserName) ?? '';
-  static Future<void> setUserName(String v) => _prefs.setString(_kUserName, v.trim());
-
-  static int get dailyGoal => _prefs.getInt(_kDailyGoal) ?? 5;
-  static Future<void> setDailyGoal(int v) => _prefs.setInt(_kDailyGoal, v.clamp(1, 200));
-
-  static List<String> get memorizedAyahs => _prefs.getStringList(_kMemorizedAyahs) ?? const [];
-  static bool isMemorized(int surah, int ayah) => memorizedAyahs.contains('$surah:$ayah');
-
-  static Future<void> toggleMemorized(int surah, int ayah) async {
-    final items = memorizedAyahs.toSet();
+  static Future<bool> toggleSavedAyah(int surah, int ayah) async {
+    final p = await _prefs();
     final key = '$surah:$ayah';
-    final adding = !items.contains(key);
-    if (adding) {
-      items.add(key);
-      await addPoints(10);
-      await _recordActivity(ayahsDelta: 1);
-    } else {
-      items.remove(key);
-    }
-    await _prefs.setStringList(_kMemorizedAyahs, items.toList());
-  }
+    final set = (p.getStringList(_keySavedAyahs) ?? <String>[]).toSet();
+    final today = _todayKey();
 
-  static List<String> get favorites => _prefs.getStringList(_kFavorites) ?? const [];
-  static bool isFavorite(int surah, int ayah) => favorites.contains('$surah:$ayah');
+    final dailySaved = _decodeIntMap(p.getString(_keyDailySavedMap));
+    final currentTodaySaved = dailySaved[today] ?? 0;
 
-  static Future<void> toggleFavorite(String key) async {
-    final items = favorites.toSet();
-    if (items.contains(key)) {
-      items.remove(key);
-    } else {
-      items.add(key);
-    }
-    await _prefs.setStringList(_kFavorites, items.toList());
-  }
-
-  static Map<String, String> get _notesMap {
-    final raw = _prefs.getString(_kNotes);
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        return decoded.map((k, v) => MapEntry(k.toString(), v.toString()));
+    bool nowSaved;
+    if (set.contains(key)) {
+      set.remove(key);
+      nowSaved = false;
+      if (currentTodaySaved > 0) {
+        dailySaved[today] = currentTodaySaved - 1;
       }
-    } catch (_) {}
-    return {};
+    } else {
+      set.add(key);
+      nowSaved = true;
+      dailySaved[today] = currentTodaySaved + 1;
+      await _markActiveDay(p, today);
+    }
+
+    await p.setStringList(_keySavedAyahs, set.toList()..sort());
+    await p.setString(_keyDailySavedMap, json.encode(dailySaved));
+    return nowSaved;
   }
 
-  static String getNote(int surah, int ayah) => _notesMap['$surah:$ayah'] ?? '';
+  static Future<void> markRangeSaved(int surah, int fromAyah, int toAyah) async {
+    if (fromAyah > toAyah) return;
+    final p = await _prefs();
+    final set = (p.getStringList(_keySavedAyahs) ?? <String>[]).toSet();
+    final today = _todayKey();
+    final dailySaved = _decodeIntMap(p.getString(_keyDailySavedMap));
+    int added = 0;
 
-  static Future<void> setNote(int surah, int ayah, String text) async {
-    final map = _notesMap;
+    for (int a = fromAyah; a <= toAyah; a++) {
+      final k = '$surah:$a';
+      if (set.add(k)) added++;
+    }
+
+    if (added > 0) {
+      dailySaved[today] = (dailySaved[today] ?? 0) + added;
+      await _markActiveDay(p, today);
+      await p.setStringList(_keySavedAyahs, set.toList()..sort());
+      await p.setString(_keyDailySavedMap, json.encode(dailySaved));
+    }
+  }
+
+  static Future<int> getTodaySavedCount() async {
+    final p = await _prefs();
+    final map = _decodeIntMap(p.getString(_keyDailySavedMap));
+    return map[_todayKey()] ?? 0;
+  }
+
+  // --- المفضلة ---
+  static Future<Set<String>> getFavorites() async {
+    final p = await _prefs();
+    return (p.getStringList(_keyFavorites) ?? const <String>[]).toSet();
+  }
+
+  static Future<bool> toggleFavorite(int surah, int ayah) async {
+    final p = await _prefs();
     final key = '$surah:$ayah';
-    if (text.trim().isEmpty) {
+    final set = (p.getStringList(_keyFavorites) ?? <String>[]).toSet();
+    final added = set.add(key);
+    if (!added) set.remove(key);
+    await p.setStringList(_keyFavorites, set.toList()..sort());
+    return added;
+  }
+
+  // --- الملاحظات ---
+  static Future<String> getNote(int surah, int ayah) async {
+    final p = await _prefs();
+    final map = _decodeStringMap(p.getString(_keyNotes));
+    return map['$surah:$ayah'] ?? '';
+  }
+
+  static Future<void> saveNote(int surah, int ayah, String note) async {
+    final p = await _prefs();
+    final map = _decodeStringMap(p.getString(_keyNotes));
+    final key = '$surah:$ayah';
+    final trimmed = note.trim();
+    if (trimmed.isEmpty) {
       map.remove(key);
     } else {
-      map[key] = text.trim();
+      map[key] = trimmed;
+      await _markActiveDay(p, _todayKey());
     }
-    await _prefs.setString(_kNotes, jsonEncode(map));
+    await p.setString(_keyNotes, json.encode(map));
   }
 
-  static List<int> get openedSurahs {
-    final raw = _prefs.getStringList(_kOpenedSurahs) ?? const [];
-    return raw.map((e) => int.tryParse(e) ?? 0).where((n) => n > 0).toList();
+  // --- وقت الاستماع الفعلي (بالثواني) ---
+  static Future<void> addListeningSeconds(int seconds) async {
+    if (seconds <= 0) return;
+    final p = await _prefs();
+    final today = _todayKey();
+
+    final total = (p.getInt(_keyListeningSeconds) ?? 0) + seconds;
+    final dailySec = _decodeIntMap(p.getString(_keyDailySecondsMap));
+    dailySec[today] = (dailySec[today] ?? 0) + seconds;
+
+    await p.setInt(_keyListeningSeconds, total);
+    await p.setString(_keyDailySecondsMap, json.encode(dailySec));
+    await _markActiveDay(p, today);
   }
 
-  static Future<void> markSurahOpened(int surahNumber) async {
-    final set = openedSurahs.toSet()..add(surahNumber);
-    await _prefs.setStringList(
-      _kOpenedSurahs,
-      set.map((e) => e.toString()).toList(),
+  static Future<int> getListeningMinutes() async {
+    final p = await _prefs();
+    final sec = p.getInt(_keyListeningSeconds) ?? 0;
+    return sec ~/ 60;
+  }
+
+  // --- الاختبارات ---
+  static Future<void> recordQuizResult({
+    required int scorePercent,
+    required int earnedPoints,
+  }) async {
+    final p = await _prefs();
+    await p.setInt(_keyLastQuizScore, scorePercent.clamp(0, 100));
+    final currentPts = p.getInt(_keyQuizPoints) ?? 0;
+    await p.setInt(_keyQuizPoints, currentPts + (earnedPoints < 0 ? 0 : earnedPoints));
+    if (earnedPoints > 0) {
+      await _markActiveDay(p, _todayKey());
+    }
+  }
+
+  static Future<({int lastScore, int points})> getQuizStats() async {
+    final p = await _prefs();
+    return (
+      lastScore: p.getInt(_keyLastQuizScore) ?? 0,
+      points: p.getInt(_keyQuizPoints) ?? 0,
     );
-    await _recordActivity();
   }
 
-  static int get points => _prefs.getInt(_kPoints) ?? 0;
-
-  static Future<void> setPoints(int value) async {
-    final safe = value < 0 ? 0 : value;
-    await _prefs.setInt(_kPoints, safe);
+  // --- السلسلة والأيام النشطة والنشاط الأسبوعي ---
+  static Future<int> getActiveDaysCount() async {
+    final p = await _prefs();
+    return (p.getStringList(_keyActiveDays) ?? const <String>[]).length;
   }
 
-  static Future<void> addPoints(int delta) async {
-    if (delta <= 0) return;
-    await _prefs.setInt(_kPoints, points + delta);
-    await _recordActivity(pointsDelta: delta);
-  }
+  static Future<int> getStreakDays() async {
+    final p = await _prefs();
+    final days = (p.getStringList(_keyActiveDays) ?? const <String>[]).toSet();
+    if (days.isEmpty) return 0;
 
-  static int get streak => _prefs.getInt(_kStreak) ?? 0;
-  static int get streakDays => streak;
+    final today = DateTime.now();
+    final todayKey = _todayKey(today);
+    final yesterdayKey = _todayKey(today.subtract(const Duration(days: 1)));
 
-  static int get activeDaysCount {
-    final days = _prefs.getStringList(_kActiveDays);
-    if (days != null && days.isNotEmpty) return days.length;
-    return streak > 0 ? streak : 0;
-  }
-
-  static int get listeningMinutes => _prefs.getInt(_kListeningMinutes) ?? 0;
-  static Future<void> addListeningMinutes(int mins) async {
-    if (mins <= 0) return;
-    await _prefs.setInt(_kListeningMinutes, listeningMinutes + mins);
-    await _recordActivity(minutesDelta: mins);
-  }
-
-  static int get lastQuizScore => _prefs.getInt(_kLastQuizScore) ?? 0;
-  static Future<void> setLastQuizScore(int score) async {
-    final safe = score < 0 ? 0 : score;
-    await _prefs.setInt(_kLastQuizScore, safe);
-    await _recordActivity(quizDelta: safe);
-  }
-
-  static int get lastSurah => _prefs.getInt(_kLastSurah) ?? 0;
-  static int get fromAyah => _prefs.getInt(_kFromAyah) ?? 1;
-  static int get toAyah => _prefs.getInt(_kToAyah) ?? 1;
-
-  static Future<void> setReadingRange({
-    required int surahNumber,
-    required int fromAyah,
-    required int toAyah,
-  }) async {
-    await _prefs.setInt(_kLastSurah, surahNumber);
-    await _prefs.setInt(_kFromAyah, fromAyah);
-    await _prefs.setInt(_kToAyah, toAyah);
-    await markSurahOpened(surahNumber);
-  }
-
-  static Future<void> setLastPosition({
-    required int surah,
-    required int fromAyah,
-    required int toAyah,
-  }) async {
-    await setReadingRange(surahNumber: surah, fromAyah: fromAyah, toAyah: toAyah);
-  }
-
- static List<Map<String, dynamic>> getLast7DaysActivity() {
-    Map<String, dynamic> activityMap = {};
-    final raw = _prefs.getString(_kDailyActivity);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic>) {
-          activityMap = decoded;
-        }
-      } catch (_) {}
+    // إذا لم يكن هناك نشاط اليوم ولا أمس، السلسلة 0
+    if (!days.contains(todayKey) && !days.contains(yesterdayKey)) {
+      return 0;
     }
 
+    DateTime cursor = days.contains(todayKey)
+        ? today
+        : today.subtract(const Duration(days: 1));
+    int streak = 0;
+    while (days.contains(_todayKey(cursor))) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
+  /// يعيد دقائق النشاط لآخر 7 أيام مرتبة من الأقدم إلى الأحدث
+  static Future<List<int>> getLast7DaysMinutes() async {
+    final p = await _prefs();
+    final dailySec = _decodeIntMap(p.getString(_keyDailySecondsMap));
     final now = DateTime.now();
-    final values = <Map<String, dynamic>>[];
+    final result = <int>[];
     for (int i = 6; i >= 0; i--) {
-      final date = now.subtract(Duration(days: i));
-      final key = _dayKey(date);
-      final entry = activityMap[key] is Map
-          ? Map<String, dynamic>.from(activityMap[key] as Map)
-          : const <String, dynamic>{};
-
-      values.add({
-        'date': key,
-        'day': date.day,
-        'points': (entry['points'] as int?) ?? 0,
-        'minutes': (entry['minutes'] as int?) ?? 0,
-        'quiz': (entry['quiz'] as int?) ?? 0,
-        'ayahs': (entry['ayahs'] as int?) ?? 0,
-        'actions': (entry['actions'] as int?) ?? 0,
-      });
+      final key = _todayKey(now.subtract(Duration(days: i)));
+      result.add((dailySec[key] ?? 0) ~/ 60);
     }
-    return values;
+    return result;
   }
 
-  static Future<void> resetAllData() async {
-    final keepOnboarding = onboardingDone;
-    final keepDark = isDark;
-    final keepFont = fontSize;
-    final keepReciter = reciterCode;
-    final keepName = userName;
-    final keepGoal = dailyGoal;
+  // --- إعادة ضبط حقيقية بالكامل ---
+  static Future<void> resetProgressOnly() async {
+    final p = await _prefs();
+    await p.remove(_keySavedAyahs);
+    await p.remove(_keyFavorites);
+    await p.remove(_keyNotes);
+    await p.remove(_keyActiveDays);
+    await p.remove(_keyListeningSeconds);
+    await p.remove(_keyDailySecondsMap);
+    await p.remove(_keyDailySavedMap);
+    await p.remove(_keyLastQuizScore);
+    await p.remove(_keyQuizPoints);
+  }
 
-    await _prefs.clear();
+  static Map<String, int> _decodeIntMap(String? raw) {
+    if (raw == null || raw.isEmpty) return <String, int>{};
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return <String, int>{};
+      final out = <String, int>{};
+      decoded.forEach((k, v) {
+        final parsed = v is int ? v : int.tryParse('$v');
+        if (parsed != null) out['$k'] = parsed;
+      });
+      return out;
+    } catch (_) {
+      return <String, int>{};
+    }
+  }
 
-    await setOnboardingDone(keepOnboarding);
-    await setIsDark(keepDark);
-    await setFontSize(keepFont);
-    await setReciterCode(keepReciter);
-    if (keepName.isNotEmpty) await setUserName(keepName);
-    await setDailyGoal(keepGoal);
+  static Map<String, String> _decodeStringMap(String? raw) {
+    if (raw == null || raw.isEmpty) return <String, String>{};
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return <String, String>{};
+      return decoded.map((k, v) => MapEntry('$k', '$v'));
+    } catch (_) {
+      return <String, String>{};
+    }
   }
 }
