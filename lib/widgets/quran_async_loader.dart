@@ -22,9 +22,27 @@ class _QuranAsyncLoaderState extends State<QuranAsyncLoader> {
   }
 
   Future<List<Surah>> _loadSurahsSafe() async {
-    final dynamic service = QuranService.instance;
-    final dynamic res = await service.loadSurahs();
-    return List<Surah>.from(res as List);
+    final service = QuranService();
+    final dynamic dynService = service;
+
+    dynamic raw;
+    try {
+      raw = await dynService.loadSurahs();
+    } catch (_) {
+      try {
+        raw = await dynService.getAllSurahs();
+      } catch (_) {
+        try {
+          raw = await dynService.fetchSurahs();
+        } catch (_) {
+          raw = await QuranService.getSurahs();
+        }
+      }
+    }
+
+    if (raw is List<Surah>) return raw;
+    if (raw is List) return List<Surah>.from(raw);
+    throw StateError('تعذر قراءة قائمة السور من QuranService.');
   }
 
   void _retry() {
