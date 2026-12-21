@@ -141,7 +141,9 @@ class QuranService {
 
     final decoded = json.decode(quranJson) as Map<String, dynamic>;
     final data = decoded['data'] as Map<String, dynamic>;
-    final rawSurahs = (data['surahs'] as List).cast>();
+    final rawSurahs = (data['surahs'] as List)
+    .map((e) => Map<String, dynamic>.from(e as Map))
+    .toList();
 
     final tafsirIndex =
         tafsirJson != null ? _extractTextIndex(tafsirJson) : const <int, Map<int, String>>{};
