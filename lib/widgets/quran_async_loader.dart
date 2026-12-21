@@ -18,12 +18,18 @@ class _QuranAsyncLoaderState extends State<QuranAsyncLoader> {
   @override
   void initState() {
     super.initState();
-    _future = QuranService.loadSurahs();
+    _future = _loadSurahsSafe();
+  }
+
+  Future<List<Surah>> _loadSurahsSafe() async {
+    final dynamic service = QuranService.instance;
+    final dynamic res = await service.loadSurahs();
+    return List<Surah>.from(res as List);
   }
 
   void _retry() {
     setState(() {
-      _future = QuranService.loadSurahs();
+      _future = _loadSurahsSafe();
     });
   }
 
