@@ -10,6 +10,7 @@ class QuranService {
   static List<Surah>? _cachedSurahs;
   static String? lastError;
 
+
   static const String _quranUrl =
       'https://api.alquran.cloud/v1/quran/quran-uthmani';
   static const String _tafsirUrl =
