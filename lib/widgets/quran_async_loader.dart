@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/surah_model.dart';
 import '../services/quran_service.dart';
@@ -14,96 +13,80 @@ class QuranAsyncLoader extends StatefulWidget {
 }
 
 class _QuranAsyncLoaderState extends State<QuranAsyncLoader> {
-  List<Surah>? _surahs;
-  String? _error;
-  bool _loading = true;
+  late Future<List<Surah>> _future;
 
   @override
   void initState() {
     super.initState();
-    _fetch();
+    _future = QuranService.loadSurahs();
   }
 
-  Future<void> _fetch({bool forceReload = false}) async {
-    if (!mounted) return;
+  void _retry() {
     setState(() {
-      _loading = true;
-      _error = null;
+      _future = QuranService.loadSurahs();
     });
-
-    try {
-      final data = await QuranService.loadQuran(forceReload: forceReload)
-          .timeout(const Duration(seconds: 35));
-      if (!mounted) return;
-      setState(() {
-        _surahs = data;
-        _loading = false;
-      });
-    } on TimeoutException {
-      if (!mounted) return;
-      setState(() {
-        _error = 'انتهت مهلة تحميل المصحف. تحقق من الاتصال أو أضف assets/quran.json.';
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = QuranService.lastError ?? e.toString();
-        _loading = false;
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: AppTheme.gold),
-            SizedBox(height: 12),
-            Text('جاري تحميل بيانات المصحف...'),
-          ],
-        ),
-      );
-    }
+    return FutureBuilder<List<Surah>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            backgroundColor: AppTheme.emerald,
+            body: Center(
+              child: CircularProgressIndicator(color: AppTheme.gold),
+            ),
+          );
+        }
 
-    if (_error != null || _surahs == null || _surahs!.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, color: AppTheme.gold, size: 44),
-              const SizedBox(height: 10),
-              const Text(
-                'تعذر تحميل المصحف',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _error ?? 'لا توجد بيانات متاحة.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryGreen,
-                  foregroundColor: Colors.white,
+        if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.wifi_off_rounded,
+                        size: 48,
+                        color: AppTheme.gold,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'تعذر تحميل بيانات المصحف',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${snapshot.error ?? 'بيانات غير متوفرة'}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.black54, fontSize: 13),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.emerald,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: _retry,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                  ),
                 ),
-                onPressed: () => _fetch(forceReload: true),
-                icon: const Icon(Icons.refresh),
-                label: const Text('إعادة المحاولة'),
               ),
-            ],
-          ),
-        ),
-      );
-    }
+            ),
+          );
+        }
 
-    return widget.builder(context, _surahs!);
+        return widget.builder(context, snapshot.data!);
+      },
+    );
   }
 }
